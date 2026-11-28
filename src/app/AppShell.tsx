@@ -19,7 +19,10 @@ import {
   KeyRound,
   WifiOff,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Wrench,
+  Truck,
+  Languages
 } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useScreenPermissions } from '@/features/users/useScreenPermissions'
@@ -43,11 +46,12 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
-  key: ScreenKey
+  key: ScreenKey | 'tools'
   to: string
   label: string
   icon: React.ComponentType<{ className?: string }>
   visible: boolean
+  isGroupOnly?: boolean
   children?: NavItem[]
 }
 
@@ -57,6 +61,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [toolsExpanded, setToolsExpanded] = useState(false)
   const [settingsExpanded, setSettingsExpanded] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
@@ -76,10 +81,32 @@ export function AppShell() {
   }, [])
 
   useEffect(() => {
+    if (
+      location.pathname.startsWith('/viettel-post') ||
+      location.pathname.startsWith('/company-english-name')
+    ) {
+      setToolsExpanded(true)
+    }
     if (location.pathname.startsWith('/user-access')) {
       setSettingsExpanded(true)
     }
   }, [location.pathname])
+
+  const vtpChild: NavItem = {
+    key: 'viettel_post',
+    to: '/viettel-post',
+    label: 'Tạo đơn Viettel Post',
+    icon: Truck,
+    visible: isScreenVisible('viettel_post')
+  }
+
+  const companyEnglishChild: NavItem = {
+    key: 'company_english_name',
+    to: '/company-english-name',
+    label: 'Tên Tiếng Anh công ty',
+    icon: Languages,
+    visible: isScreenVisible('company_english_name')
+  }
 
   const userAccessChild: NavItem = {
     key: 'user_access',
@@ -88,6 +115,8 @@ export function AppShell() {
     icon: ShieldCheck,
     visible: profile?.role === 'admin' && isScreenVisible('user_access')
   }
+
+  const toolsChildren = [vtpChild, companyEnglishChild].filter((item) => item.visible)
 
   const allNavItems: NavItem[] = [
     { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: isScreenVisible('dashboard') },
@@ -111,6 +140,15 @@ export function AppShell() {
     { key: 'cks_reconciliation', to: '/cks-reconciliation', label: 'Đối soát CKS - HĐĐT', icon: ReceiptText, visible: isScreenVisible('cks_reconciliation') },
     { key: 'documents', to: '/documents', label: 'Tài liệu', icon: Files, visible: isScreenVisible('documents') },
     { key: 'reports', to: '/reports', label: 'Báo cáo', icon: BarChart3, visible: isScreenVisible('reports') },
+    {
+      key: 'tools',
+      to: toolsChildren[0]?.to || '/viettel-post',
+      label: 'Công cụ',
+      icon: Wrench,
+      isGroupOnly: true,
+      visible: toolsChildren.length > 0,
+      children: toolsChildren.length > 0 ? toolsChildren : undefined
+    },
     {
       key: 'settings',
       to: '/settings',
@@ -165,10 +203,17 @@ export function AppShell() {
           const hasChildren = Boolean(item.children && item.children.length > 0)
           if (hasChildren) {
             const isChildActive = item.children!.some((c) => location.pathname.startsWith(c.to))
+            const isExpanded = item.key === 'tools' ? toolsExpanded : settingsExpanded
+            const toggleExpanded = () =>
+              item.key === 'tools'
+                ? setToolsExpanded((v) => !v)
+                : setSettingsExpanded((v) => !v)
+            const hasOwnScreen = !item.isGroupOnly && isScreenVisible(item.key as ScreenKey)
+
             return (
-              <div key={item.to} className="space-y-1">
+              <div key={item.key} className="space-y-1">
                 <div className="flex items-center gap-1">
-                  {isScreenVisible(item.key) ? (
+                  {hasOwnScreen ? (
                     <NavLink
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
@@ -187,7 +232,7 @@ export function AppShell() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setSettingsExpanded((v) => !v)}
+                      onClick={toggleExpanded}
                       className={cn(
                         'flex-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors min-w-0',
                         isChildActive
@@ -201,11 +246,11 @@ export function AppShell() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setSettingsExpanded((v) => !v)}
+                    onClick={toggleExpanded}
                     className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                    aria-label="Mở rộng menu con Cấu hình hệ thống"
+                    aria-label={`Mở rộng menu con ${item.label}`}
                   >
-                    {settingsExpanded ? (
+                    {isExpanded ? (
                       <ChevronDown className="h-3.5 w-3.5" />
                     ) : (
                       <ChevronRight className="h-3.5 w-3.5" />
@@ -213,7 +258,7 @@ export function AppShell() {
                   </button>
                 </div>
 
-                {settingsExpanded && (
+                {isExpanded && (
                   <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-1">
                     {item.children!.map((child) => {
                       const ChildIcon = child.icon

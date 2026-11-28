@@ -8,6 +8,8 @@ export type ScreenKey =
   | 'cases'
   | 'finance'
   | 'other_debt'
+  | 'viettel_post'
+  | 'company_english_name'
   | 'documents'
   | 'reports'
   | 'settings'
@@ -45,6 +47,18 @@ export const APP_SCREENS: ScreenDefinition[] = [
   },
   { key: 'documents', label: 'Tài liệu', path: '/documents', description: 'Kho lưu trữ tài liệu & chứng từ' },
   { key: 'reports', label: 'Báo cáo', path: '/reports', description: 'Báo cáo tổng hợp & xuất Excel' },
+  {
+    key: 'viettel_post',
+    label: 'Công cụ → Tạo đơn Viettel Post',
+    path: '/viettel-post',
+    description: 'Tạo đơn nhanh & quản lý lịch sử vận đơn Viettel Post'
+  },
+  {
+    key: 'company_english_name',
+    label: 'Công cụ → Tên Tiếng Anh công ty',
+    path: '/company-english-name',
+    description: 'Chuyển đổi tên công ty tiếng Việt sang tiếng Anh & tên viết tắt'
+  },
   { key: 'settings', label: 'Cấu hình hệ thống', path: '/settings', description: 'Danh mục dịch vụ, quy trình, Audit Log, Google Sheets' },
   { key: 'user_access', label: 'Người dùng & Phân quyền', path: '/user-access', description: 'Tạo người dùng, vai trò và phân quyền màn hình Show/Hide' }
 ]
@@ -58,6 +72,8 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     cases: true,
     finance: true,
     other_debt: true,
+    viettel_post: true,
+    company_english_name: true,
     documents: true,
     reports: true,
     settings: true,
@@ -71,6 +87,8 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     cases: true,
     finance: true,
     other_debt: true,
+    viettel_post: true,
+    company_english_name: true,
     documents: true,
     reports: true,
     settings: true,
@@ -84,6 +102,8 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     cases: true,
     finance: false,
     other_debt: false,
+    viettel_post: true,
+    company_english_name: true,
     documents: true,
     reports: true,
     settings: false,
@@ -97,6 +117,8 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     cases: true,
     finance: true,
     other_debt: true,
+    viettel_post: true,
+    company_english_name: true,
     documents: true,
     reports: true,
     settings: false,

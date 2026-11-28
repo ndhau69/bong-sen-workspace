@@ -469,3 +469,30 @@ export interface DvktCustomerDebt {
   created_at: string
   updated_at: string
 }
+
+export interface VtpOrder {
+  id: string
+  order_number: string
+  groupaddress_id: number | null
+  sender_fullname: string
+  sender_phone: string
+  sender_address: string
+  receiver_fullname: string
+  receiver_phone: string
+  receiver_address: string
+  product_name: string
+  product_quantity: number
+  product_weight: number
+  product_type: string
+  order_service: string
+  order_payment: number
+  money_collection: number
+  money_total: number
+  customer_id: string | null
+  notes: string | null
+  vtp_response: Record<string, unknown>
+  created_by: string | null
+  created_at: string
+  updated_at: string
+  creator?: Pick<Profile, 'id' | 'full_name'> | null
+}

@@ -16,6 +16,8 @@ import { CasesPage } from '@/features/cases/CasesPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
 import { FinancePage } from '@/features/finance/FinancePage'
 import { OtherServiceDebtPage } from '@/features/finance/OtherServiceDebtPage'
+import { ViettelPostPage } from '@/features/tools/ViettelPostPage'
+import { CompanyEnglishNamePage } from '@/features/tools/CompanyEnglishNamePage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -118,6 +120,22 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin', 'manager', 'accountant']} screenKey="other_debt">
                     <OtherServiceDebtPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/viettel-post"
+                element={
+                  <ProtectedRoute screenKey="viettel_post">
+                    <ViettelPostPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/company-english-name"
+                element={
+                  <ProtectedRoute screenKey="company_english_name">
+                    <CompanyEnglishNamePage />
                   </ProtectedRoute>
                 }
               />
