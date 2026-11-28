@@ -311,6 +311,7 @@ export function CustomersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -355,6 +356,7 @@ export function CustomersPage() {
     onSuccess: () => {
       toast.success(editingId ? 'Đã cập nhật khách hàng' : 'Đã thêm khách hàng mới')
       queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
       setDialogOpen(false)
       setEditingId(null)
       setForm(EMPTY_FORM)
@@ -606,7 +608,7 @@ export function CustomersPage() {
     const editable = canEditRow(c)
 
     if (col.column_key === 'sheet_no') {
-      return <span className="font-mono text-xs text-slate-500">{c.sheet_no || '—'}</span>
+      return <span className="font-mono text-[9px] text-slate-500">{c.sheet_no || '—'}</span>
     }
 
     if (col.column_key === 'company_name') {
@@ -614,9 +616,9 @@ export function CustomersPage() {
         <button
           type="button"
           onClick={() => navigate(`/customers/${c.id}`)}
-          className="text-left group inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-primary"
+          className="text-left group inline-flex items-center gap-1 font-semibold text-[9.5px] leading-tight text-slate-900 hover:text-primary whitespace-nowrap"
         >
-          <Building className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+          <Building className="h-3 w-3 text-slate-400 shrink-0" />
           <span>{c.company_name}</span>
         </button>
       )
@@ -624,7 +626,7 @@ export function CustomersPage() {
 
     if (col.column_key === 'identity_number' || col.column_key === 'tax_code' || col.column_key === 'customer_code') {
       const val = getCustomerRawValue(c, col.column_key)
-      return <span className="font-mono text-xs text-slate-700">{val || '—'}</span>
+      return <span className="font-mono text-[9px] text-slate-700">{val || '—'}</span>
     }
 
     if (col.column_key === 'pic_name') {
@@ -632,11 +634,11 @@ export function CustomersPage() {
       const color = picVal ? picColorMap.get(picVal) || '#2563eb' : '#94a3b8'
       if (!editable) {
         return picVal ? (
-          <Badge variant="outline" className="text-xs font-medium" style={{ borderColor: color, color }}>
+          <Badge variant="outline" className="text-[9px] px-1.5 py-0 leading-[14px] font-medium" style={{ borderColor: color, color }}>
             {picVal}
           </Badge>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-[9px] text-slate-400">—</span>
         )
       }
       const hasCurrentInActive = !picVal || activePicOptions.some((p) => p.name === picVal)
@@ -651,11 +653,11 @@ export function CustomersPage() {
             })
           }
         >
-          <SelectTrigger className="h-7 w-40 text-xs bg-white">
+          <SelectTrigger className="h-[22px] w-28 px-1.5 py-0 text-[9px] bg-white [&_svg]:h-3 [&_svg]:w-3">
             <SelectValue>
               {picVal ? (
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                <span className="inline-flex items-center gap-1 truncate">
+                  <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
                   <span className="truncate font-medium">{picVal}</span>
                 </span>
               ) : (
@@ -683,11 +685,11 @@ export function CustomersPage() {
       const statusVal = c.operating_status || ''
       if (!editable) {
         return statusVal ? (
-          <Badge variant="outline" className={`text-xs ${getStatusBadgeClass(statusVal)}`}>
+          <Badge variant="outline" className={`text-[9px] px-1.5 py-0 leading-[14px] ${getStatusBadgeClass(statusVal)}`}>
             {statusVal}
           </Badge>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-[9px] text-slate-400">—</span>
         )
       }
       return (
@@ -701,7 +703,7 @@ export function CustomersPage() {
             })
           }
         >
-          <SelectTrigger className={`h-7 w-40 text-xs font-medium border ${getStatusBadgeClass(statusVal)}`}>
+          <SelectTrigger className={`h-[22px] w-28 px-1.5 py-0 text-[9px] font-medium border [&_svg]:h-3 [&_svg]:w-3 ${getStatusBadgeClass(statusVal)}`}>
             <SelectValue placeholder="— Trạng thái —" />
           </SelectTrigger>
           <SelectContent>
@@ -729,7 +731,7 @@ export function CustomersPage() {
             })
           }
         >
-          <SelectTrigger className="h-7 min-w-[130px] text-xs bg-white">
+          <SelectTrigger className="h-[22px] min-w-[105px] px-1.5 py-0 text-[9px] bg-white [&_svg]:h-3 [&_svg]:w-3">
             <SelectValue placeholder="— Chọn —" />
           </SelectTrigger>
           <SelectContent>
@@ -746,15 +748,15 @@ export function CustomersPage() {
 
     const display = getCustomerDisplayValue(c, col)
     return (
-      <span className="text-xs text-slate-700 whitespace-pre-wrap">
+      <span className="text-[9px] leading-tight text-slate-700 whitespace-pre-wrap">
         {display || <span className="text-slate-300">—</span>}
       </span>
     )
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+    <div className="space-y-2">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Quản lý Khách hàng (CRM)</h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -794,12 +796,12 @@ export function CustomersPage() {
       </div>
 
       <Card>
-        <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="relative md:col-span-5">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
-              placeholder="Tìm No., doanh nghiệp, số định danh, MST, PIC, chủ DN, SĐT..."
-              className="pl-9"
+              placeholder="Tìm No., tên DN, CCCD, MST, PIC, SĐT..."
+              className="pl-8 h-7 text-xs"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -807,73 +809,67 @@ export function CustomersPage() {
               }}
             />
           </div>
-          <div className="md:col-span-3">
-            <Select
-              value={picFilter}
-              onValueChange={(v) => {
-                setPicFilter(v)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Lọc theo PIC" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả PIC</SelectItem>
-                <SelectItem value="__UNASSIGNED__">Chưa gán PIC</SelectItem>
-                {activePicOptions.map((p) => (
-                  <SelectItem key={p.id} value={p.name}>
-                    <span className="inline-flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
-                      {p.name}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="md:col-span-2">
-            <Select
-              value={statusFilter}
-              onValueChange={(v) => {
-                setStatusFilter(v)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Trạng thái" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả trạng thái</SelectItem>
-                {statusChoices.map((st) => (
-                  <SelectItem key={st} value={st}>
-                    {st}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="md:col-span-2">
-            <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Sắp xếp" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="sheet_no">Theo No. (như Sheet)</SelectItem>
-                <SelectItem value="updated_desc">Mới cập nhật</SelectItem>
-                <SelectItem value="name_asc">Tên DN (A → Z)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <Select
+            value={picFilter}
+            onValueChange={(v) => {
+              setPicFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[125px] whitespace-nowrap gap-1.5 text-xs">
+              <SelectValue placeholder="Lọc theo PIC" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả PIC</SelectItem>
+              <SelectItem value="__UNASSIGNED__">Chưa gán PIC</SelectItem>
+              {activePicOptions.map((p) => (
+                <SelectItem key={p.id} value={p.name}>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
+                    {p.name}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => {
+              setStatusFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
+              <SelectValue placeholder="Trạng thái" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả trạng thái</SelectItem>
+              {statusChoices.map((st) => (
+                <SelectItem key={st} value={st}>
+                  {st}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[150px] whitespace-nowrap gap-1.5 text-xs">
+              <SelectValue placeholder="Sắp xếp" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="sheet_no">Theo No. (như Sheet)</SelectItem>
+              <SelectItem value="updated_desc">Mới cập nhật</SelectItem>
+              <SelectItem value="name_asc">Tên DN (A → Z)</SelectItem>
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-sm font-semibold">
+        <CardHeader className="py-1.5 px-3 flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-xs font-semibold">
             Danh sách khách hàng ({filtered.length})
           </CardTitle>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <span>Hiển thị:</span>
             <Select
               value={String(pageSize)}
@@ -882,7 +878,7 @@ export function CustomersPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-7 w-24 text-xs">
+              <SelectTrigger className="h-6 w-24 text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -899,14 +895,14 @@ export function CustomersPage() {
             <thead className="bg-slate-50 border-y border-slate-200 text-xs text-slate-600 uppercase">
               <tr>
                 {visibleColumns.map((col) => (
-                  <th key={col.id} className="px-3 py-3 whitespace-nowrap font-semibold">
+                  <th key={col.id} className="px-2 py-1.5 whitespace-nowrap font-semibold">
                     {col.label}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-right whitespace-nowrap font-semibold">Thao tác</th>
+                <th className="px-2 py-1.5 text-right whitespace-nowrap font-semibold">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 text-[9px] leading-tight">
               {isLoading ? (
                 <tr>
                   <td
@@ -928,42 +924,51 @@ export function CustomersPage() {
               ) : (
                 paginated.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/70">
-                    {visibleColumns.map((col) => (
-                      <td key={col.id} className="px-3 py-2.5 align-middle">
-                        {renderCell(c, col)}
-                      </td>
-                    ))}
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                    {visibleColumns.map((col) => {
+                      const allowWrap =
+                        col.field_type === 'textarea' || col.column_key === 'headquarters_address'
+                      return (
+                        <td
+                          key={col.id}
+                          className={`px-2 py-0.5 align-middle ${
+                            allowWrap ? 'max-w-[220px] whitespace-normal' : 'whitespace-nowrap'
+                          }`}
+                        >
+                          {renderCell(c, col)}
+                        </td>
+                      )
+                    })}
+                    <td className="px-2 py-0.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-0.5">
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-7 w-7"
+                          className="h-5 w-5"
                           title="Xem chi tiết 360°"
                           onClick={() => navigate(`/customers/${c.id}`)}
                         >
-                          <Eye className="h-4 w-4 text-slate-600" />
+                          <Eye className="h-3 w-3 text-slate-600" />
                         </Button>
                         {canEditRow(c) && (
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7"
+                            className="h-5 w-5"
                             title="Chỉnh sửa"
                             onClick={() => openEdit(c)}
                           >
-                            <Pencil className="h-4 w-4 text-slate-600" />
+                            <Pencil className="h-3 w-3 text-slate-600" />
                           </Button>
                         )}
                         {isAdmin && (
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7"
+                            className="h-5 w-5"
                             title="Xóa khách hàng"
                             onClick={() => setDeleteTarget(c)}
                           >
-                            <Trash2 className="h-4 w-4 text-red-500" />
+                            <Trash2 className="h-3 w-3 text-red-500" />
                           </Button>
                         )}
                       </div>

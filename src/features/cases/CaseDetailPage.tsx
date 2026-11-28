@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
-  GitBranch,
+  Tag,
   Files,
   Wallet,
   History,
@@ -11,26 +11,25 @@ import {
   Download,
   Eye,
   Plus,
-  AlertCircle
+  MessageSquare,
+  Send
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
 import {
-  KANBAN_COLUMNS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_TYPE_LABELS,
   formatCurrency,
   formatDate,
   formatDateTime,
-  formatFileSize,
-  isOverdue
+  formatFileSize
 } from '@/lib/formatters'
-import { CaseWorkflowTab } from '@/features/workflow/CaseWorkflowTab'
 import { PriorityBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -50,9 +49,11 @@ import {
 import { toast } from 'sonner'
 import type {
   AuditLog,
+  CaseComment,
   CaseDocument,
   CaseExpense,
   CasePayment,
+  CasePillOption,
   DocumentAccessScope,
   KanbanStatus,
   PaymentMethod,
@@ -60,6 +61,14 @@ import type {
   Profile,
   ServiceCase
 } from '@/types/database'
+
+function mapFilingToKanban(filingStatus: string | null): KanbanStatus {
+  const s = (filingStatus || '').toLowerCase()
+  if (s.includes('hoàn tất') || s.includes('xong')) return 'completed'
+  if (s.includes('đã nộp') || s.includes('nộp')) return 'waiting_authority'
+  if (s.includes('ký') || s.includes('khách')) return 'waiting_customer'
+  return 'new_received'
+}
 
 export function CaseDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -75,6 +84,7 @@ export function CaseDetailPage() {
   const [expenseOpen, setExpenseOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [docScope, setDocScope] = useState<DocumentAccessScope>('case_team')
+  const [commentText, setCommentText] = useState('')
 
   const [paymentForm, setPaymentForm] = useState({
     payment_type: 'installment' as PaymentType,
@@ -163,6 +173,77 @@ export function CaseDetailPage() {
       return data as CaseDocument[]
     }
   })
+
+  const { data: filingOptions = [] } = useQuery({
+    queryKey: ['case-filing-status-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('case_filing_status_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return data as CasePillOption[]
+    }
+  })
+
+  const { data: typeOptions = [] } = useQuery({
+    queryKey: ['case-service-type-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('case_service_type_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return data as CasePillOption[]
+    }
+  })
+
+  const { data: paymentOptions = [] } = useQuery({
+    queryKey: ['case-payment-status-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('case_payment_status_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return data as CasePillOption[]
+    }
+  })
+
+  const { data: comments = [] } = useQuery({
+    queryKey: ['case-comments', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('case_comments')
+        .select('*, author:profiles(id, full_name, role)')
+        .eq('case_id', id!)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data as CaseComment[]
+    }
+  })
+
+  const addCommentMutation = useMutation({
+    mutationFn: async () => {
+      if (!commentText.trim()) return
+      const { error } = await supabase.from('case_comments').insert({
+        case_id: id!,
+        author_id: profile?.id,
+        content: commentText.trim()
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      setCommentText('')
+      queryClient.invalidateQueries({ queryKey: ['case-comments', id] })
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const activeFilings = useMemo(() => filingOptions.filter((o) => o.is_active), [filingOptions])
+  const activeTypes = useMemo(() => typeOptions.filter((o) => o.is_active), [typeOptions])
+  const activePayments = useMemo(() => paymentOptions.filter((o) => o.is_active), [paymentOptions])
 
   const { data: auditLogs = [] } = useQuery({
     queryKey: ['case-audit-logs', id],
@@ -293,10 +374,19 @@ export function CaseDetailPage() {
   if (isLoading) return <div className="p-8 text-center text-xs text-slate-400">Đang tải hồ sơ...</div>
   if (!serviceCase) return <div className="p-8 text-center text-sm text-slate-500">Không tìm thấy hồ sơ.</div>
 
-  const overdue = isOverdue(serviceCase.due_date, serviceCase.kanban_status)
+  const currentFilingStyle = filingOptions.find((o) => o.label === serviceCase.filing_status)
+  const currentPaymentStyle = paymentOptions.find((o) => o.label === serviceCase.payment_status)
+  const currentTypeStyle = typeOptions.find((o) => o.label === serviceCase.service_type_label)
+
+  const handleFilingChange = (nextStatus: string) => {
+    updateCaseMutation.mutate({
+      filing_status: nextStatus,
+      kanban_status: mapFilingToKanban(nextStatus)
+    })
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
         <div className="flex items-start gap-3">
@@ -307,39 +397,57 @@ export function CaseDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-sm font-bold text-primary">{serviceCase.case_code}</span>
               <PriorityBadge priority={serviceCase.priority} />
-              {overdue && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-100 text-red-700 px-2.5 py-0.5 text-xs font-medium">
-                  <AlertCircle className="h-3 w-3" /> Quá hạn
-                </span>
-              )}
             </div>
             <h1 className="text-lg font-bold text-slate-900 mt-1">{serviceCase.procedure_name}</h1>
             <p className="text-xs text-slate-500 mt-0.5">
               Khách hàng:{' '}
-              <button
-                type="button"
-                onClick={() => navigate(`/customers/${serviceCase.customer_id}`)}
-                className="font-semibold text-slate-800 hover:text-primary hover:underline"
-              >
-                {serviceCase.customer?.company_name}
-              </button>{' '}
-              • Dịch vụ: {serviceCase.service?.name} • Hạn hoàn thành: {formatDate(serviceCase.due_date)}
+              {serviceCase.customer_id ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/customers/${serviceCase.customer_id}`)}
+                  className="font-semibold text-slate-800 hover:text-primary hover:underline"
+                >
+                  {serviceCase.customer?.company_name || serviceCase.company_name_display}
+                </button>
+              ) : (
+                <span className="font-semibold text-slate-800">
+                  {serviceCase.company_name_display || '—'}
+                </span>
+              )}{' '}
+              • Dịch vụ: {serviceCase.service_type_label || serviceCase.service?.name || '—'} • Ngày:{' '}
+              {formatDate(serviceCase.received_date)}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={serviceCase.kanban_status}
-            onValueChange={(v) => updateCaseMutation.mutate({ kanban_status: v as KanbanStatus })}
-          >
-            <SelectTrigger className="w-48 h-9 text-xs font-medium">
-              <SelectValue />
+          <Select value={serviceCase.filing_status || ''} onValueChange={handleFilingChange}>
+            <SelectTrigger className="w-44 h-9 text-xs font-medium">
+              <SelectValue placeholder="Chọn trạng thái">
+                {serviceCase.filing_status ? (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                    style={{
+                      backgroundColor: currentFilingStyle?.bg_color || '#e2e8f0',
+                      color: currentFilingStyle?.text_color || '#334155'
+                    }}
+                  >
+                    {serviceCase.filing_status}
+                  </span>
+                ) : (
+                  'Chọn trạng thái'
+                )}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {KANBAN_COLUMNS.map((col) => (
-                <SelectItem key={col.id} value={col.id}>
-                  {col.label}
+              {activeFilings.map((f) => (
+                <SelectItem key={f.id} value={f.label}>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                    style={{ backgroundColor: f.bg_color, color: f.text_color }}
+                  >
+                    {f.label}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -366,11 +474,11 @@ export function CaseDetailPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="workflow">
+      <Tabs defaultValue="status">
         <TabsList>
-          <TabsTrigger value="workflow">
-            <GitBranch className="h-4 w-4 mr-1.5" />
-            Quy trình xử lý
+          <TabsTrigger value="status">
+            <Tag className="h-4 w-4 mr-1.5" />
+            Trạng thái
           </TabsTrigger>
           <TabsTrigger value="documents">
             <Files className="h-4 w-4 mr-1.5" />
@@ -390,8 +498,220 @@ export function CaseDetailPage() {
           )}
         </TabsList>
 
-        <TabsContent value="workflow">
-          <CaseWorkflowTab caseId={serviceCase.id} staffList={staffList} />
+        <TabsContent value="status">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 space-y-4">
+              <Card>
+                <CardHeader className="py-2.5 px-4 border-b border-slate-100">
+                  <CardTitle className="text-sm">Trạng thái &amp; Thông tin hồ sơ</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-slate-500">Chọn nhanh Trạng thái hồ sơ</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {activeFilings.map((f) => {
+                        const isSelected = serviceCase.filing_status === f.label
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => handleFilingChange(f.label)}
+                            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium transition ${
+                              isSelected ? 'ring-2 ring-slate-900 ring-offset-1' : 'opacity-80 hover:opacity-100'
+                            }`}
+                            style={{ backgroundColor: f.bg_color, color: f.text_color }}
+                          >
+                            {f.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-xs">
+                    <div>
+                      <div className="text-slate-500 mb-1">Loại dịch vụ</div>
+                      <Select
+                        value={serviceCase.service_type_label || ''}
+                        onValueChange={(v) =>
+                          updateCaseMutation.mutate({
+                            service_type_label: v,
+                            procedure_name: [v, serviceCase.company_name_display].filter(Boolean).join(' - ')
+                          })
+                        }
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue placeholder="Chọn loại dịch vụ">
+                            {serviceCase.service_type_label ? (
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                style={{
+                                  backgroundColor: currentTypeStyle?.bg_color || '#e2e8f0',
+                                  color: currentTypeStyle?.text_color || '#334155'
+                                }}
+                              >
+                                {serviceCase.service_type_label}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeTypes.map((t) => (
+                            <SelectItem key={t.id} value={t.label}>
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                style={{ backgroundColor: t.bg_color, color: t.text_color }}
+                              >
+                                {t.label}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500 mb-1">TTTT</div>
+                      <Select
+                        value={serviceCase.payment_status || ''}
+                        onValueChange={(v) => updateCaseMutation.mutate({ payment_status: v })}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue placeholder="Chọn TTTT">
+                            {serviceCase.payment_status ? (
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                style={{
+                                  backgroundColor: currentPaymentStyle?.bg_color || '#e2e8f0',
+                                  color: currentPaymentStyle?.text_color || '#334155'
+                                }}
+                              >
+                                {serviceCase.payment_status}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activePayments.map((p) => (
+                            <SelectItem key={p.id} value={p.label}>
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                style={{ backgroundColor: p.bg_color, color: p.text_color }}
+                              >
+                                {p.label}
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500">Ngày</div>
+                      <div className="font-medium text-slate-900 mt-0.5">
+                        {formatDate(serviceCase.received_date)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500">Người gửi</div>
+                      <div className="font-medium text-slate-900 mt-0.5">
+                        {serviceCase.info_sender || '—'}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500">Giá KH</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {formatCurrency(serviceCase.quoted_price)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500">Giá TG</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {formatCurrency(serviceCase.intermediary_price)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500">CP</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {formatCurrency(serviceCase.cost_amount)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-slate-500">LN</div>
+                      <div className="font-bold text-emerald-700 mt-0.5">
+                        {formatCurrency(serviceCase.profit_amount)}
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <div className="text-slate-500">Ghi chú</div>
+                      <div className="text-slate-800 mt-0.5 whitespace-pre-wrap">
+                        {serviceCase.notes || '—'}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div>
+              <Card>
+                <CardHeader className="py-2.5 px-4 border-b border-slate-100">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-primary" />
+                    Trao đổi nội bộ hồ sơ
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 space-y-3">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      addCommentMutation.mutate()
+                    }}
+                    className="space-y-2"
+                  >
+                    <Textarea
+                      rows={3}
+                      placeholder="Nhập ghi chú, cập nhật tình trạng hồ sơ..."
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                    />
+                    <Button type="submit" size="sm" className="w-full" disabled={addCommentMutation.isPending}>
+                      <Send className="h-3.5 w-3.5" />
+                      Gửi trao đổi
+                    </Button>
+                  </form>
+
+                  <div className="space-y-2.5 max-h-[360px] overflow-y-auto pt-2 border-t border-slate-100">
+                    {comments.length === 0 ? (
+                      <div className="text-center text-xs text-slate-400 py-4">Chưa có bình luận nào</div>
+                    ) : (
+                      comments.map((cm) => (
+                        <div key={cm.id} className="rounded-lg bg-slate-50 p-3 space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-slate-900">
+                              {cm.author?.full_name || 'Nhân viên'}
+                            </span>
+                            <span className="text-slate-400">{formatDateTime(cm.created_at)}</span>
+                          </div>
+                          <p className="text-xs text-slate-700 whitespace-pre-wrap">{cm.content}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="documents" className="space-y-4">

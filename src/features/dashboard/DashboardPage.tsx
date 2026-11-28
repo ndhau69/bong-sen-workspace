@@ -165,12 +165,12 @@ export function DashboardPage() {
   const kpis = [
     { label: 'Tổng khách hàng', value: customerCount, icon: Users, color: 'text-blue-600 bg-blue-50', to: '/customers' },
     { label: 'Hồ sơ đang xử lý', value: stats.activeCount, icon: Briefcase, color: 'text-indigo-600 bg-indigo-50', to: '/cases' },
-    { label: 'Mới tiếp nhận', value: stats.newReceivedCount, icon: FolderPlus, color: 'text-sky-600 bg-sky-50', to: '/kanban' },
-    { label: 'Chờ KH bổ sung', value: stats.waitingCustomerCount, icon: Hourglass, color: 'text-amber-600 bg-amber-50', to: '/kanban' },
-    { label: 'Tại cơ quan nhà nước', value: stats.waitingAuthorityCount, icon: Landmark, color: 'text-violet-600 bg-violet-50', to: '/kanban' },
+    { label: 'Mới tiếp nhận', value: stats.newReceivedCount, icon: FolderPlus, color: 'text-sky-600 bg-sky-50', to: '/cases' },
+    { label: 'Chờ KH bổ sung', value: stats.waitingCustomerCount, icon: Hourglass, color: 'text-amber-600 bg-amber-50', to: '/cases' },
+    { label: 'Tại cơ quan nhà nước', value: stats.waitingAuthorityCount, icon: Landmark, color: 'text-violet-600 bg-violet-50', to: '/cases' },
     { label: 'Đã hoàn thành', value: stats.completedCount, icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50', to: '/cases' },
     { label: 'Hồ sơ quá hạn', value: stats.overdueCount, icon: AlertTriangle, color: 'text-red-600 bg-red-50', to: '/cases' },
-    { label: 'Việc sắp đến hạn', value: stats.dueSoonCount, icon: Clock, color: 'text-orange-600 bg-orange-50', to: '/tasks' }
+    { label: 'Việc sắp đến hạn', value: stats.dueSoonCount, icon: Clock, color: 'text-orange-600 bg-orange-50', to: '/cases' }
   ]
 
   return (

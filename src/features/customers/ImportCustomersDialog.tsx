@@ -235,6 +235,7 @@ export function ImportCustomersDialog({
     onSuccess: (res) => {
       toast.success(`Đã import ${res?.inserted || 0} khách hàng vào hệ thống (bỏ qua MST trùng nếu có)`)
       queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
       setParsedRows([])
       setSheetUrl('')
       onOpenChange(false)

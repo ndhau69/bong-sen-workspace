@@ -87,8 +87,8 @@ export function TasksPage() {
   const myDueSoon = steps.filter((s) => s.assignee_id === profile?.id && isDueSoon(s.due_date, s.status)).length
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Quản lý Công việc &amp; Tiến độ</h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -106,18 +106,18 @@ export function TasksPage() {
       </div>
 
       <Card>
-        <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
-              placeholder="Tìm tên bước, mã hồ sơ, tên khách hàng..."
-              className="pl-9"
+              placeholder="Tìm tên bước, mã hồ sơ, tên KH..."
+              className="pl-8 h-7 text-xs"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <Select value={scope} onValueChange={(v) => setScope(v as 'mine' | 'all')}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[175px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -126,7 +126,7 @@ export function TasksPage() {
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[145px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -140,19 +140,19 @@ export function TasksPage() {
       </Card>
 
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm">Danh sách công việc ({filtered.length})</CardTitle>
+        <CardHeader className="py-1.5 px-3">
+          <CardTitle className="text-xs font-semibold">Danh sách công việc ({filtered.length})</CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 border-y text-slate-500 uppercase">
               <tr>
-                <th className="px-4 py-3">Bước công việc</th>
-                <th className="px-4 py-3">Hồ sơ / Khách hàng</th>
-                <th className="px-4 py-3">Người thực hiện</th>
-                <th className="px-4 py-3">Deadline</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Cập nhật nhanh</th>
+                <th className="px-4 py-1.5">Bước công việc</th>
+                <th className="px-4 py-1.5">Hồ sơ / Khách hàng</th>
+                <th className="px-4 py-1.5">Người thực hiện</th>
+                <th className="px-4 py-1.5">Deadline</th>
+                <th className="px-4 py-1.5">Trạng thái</th>
+                <th className="px-4 py-1.5 text-right">Cập nhật nhanh</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

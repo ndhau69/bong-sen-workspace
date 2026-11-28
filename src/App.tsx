@@ -10,12 +10,12 @@ import { AppShell } from '@/app/AppShell'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { CustomersPage } from '@/features/customers/CustomersPage'
 import { CustomerDetailPage } from '@/features/customers/CustomerDetailPage'
+import { TaxReportsPage } from '@/features/tax-reports/TaxReportsPage'
+import { CksReconciliationPage } from '@/features/cks-reconciliation/CksReconciliationPage'
 import { CasesPage } from '@/features/cases/CasesPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
-import { TasksPage } from '@/features/workflow/TasksPage'
-import { KanbanPage } from '@/features/kanban/KanbanPage'
-import { EmployeesPage } from '@/features/employees/EmployeesPage'
 import { FinancePage } from '@/features/finance/FinancePage'
+import { OtherServiceDebtPage } from '@/features/finance/OtherServiceDebtPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -74,6 +74,22 @@ export default function App() {
                 }
               />
               <Route
+                path="/tax-reports"
+                element={
+                  <ProtectedRoute screenKey="tax_reports">
+                    <TaxReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/cks-reconciliation"
+                element={
+                  <ProtectedRoute screenKey="cks_reconciliation">
+                    <CksReconciliationPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/cases"
                 element={
                   <ProtectedRoute screenKey="cases">
@@ -90,34 +106,18 @@ export default function App() {
                 }
               />
               <Route
-                path="/tasks"
-                element={
-                  <ProtectedRoute screenKey="tasks">
-                    <TasksPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/kanban"
-                element={
-                  <ProtectedRoute screenKey="kanban">
-                    <KanbanPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/employees"
-                element={
-                  <ProtectedRoute screenKey="employees">
-                    <EmployeesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
                 path="/finance"
                 element={
                   <ProtectedRoute allowedRoles={['admin', 'manager', 'accountant']} screenKey="finance">
                     <FinancePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/other-debt"
+                element={
+                  <ProtectedRoute allowedRoles={['admin', 'manager', 'accountant']} screenKey="other_debt">
+                    <OtherServiceDebtPage />
                   </ProtectedRoute>
                 }
               />

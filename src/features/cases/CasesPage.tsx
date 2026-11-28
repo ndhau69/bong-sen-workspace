@@ -1,22 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import * as XLSX from 'xlsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Search, Eye, Trash2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  Download,
+  Eye,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  TrendingUp,
+  Wallet
+} from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
-import {
-  KANBAN_COLUMNS,
-  formatCurrency,
-  formatDate,
-  isOverdue
-} from '@/lib/formatters'
-import { KanbanStatusBadge, PriorityBadge } from '@/components/common/StatusBadge'
+import { formatCurrency, formatDate } from '@/lib/formatters'
+import { CaseColumnsDialog } from './CaseColumnsDialog'
+import { CasePillManagerDialog } from './CasePillManagerDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
@@ -34,14 +43,238 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 import type {
-  CasePriority,
+  CaseColumnConfig,
+  CasePillOption,
   Customer,
+  KanbanStatus,
   Profile,
-  ServiceCase,
-  ServiceItem
+  ServiceCase
 } from '@/types/database'
 
-const PAGE_SIZE = 10
+const EMPTY_SELECT = '__EMPTY__'
+
+const SYSTEM_CASE_KEYS = new Set([
+  'service_type_label',
+  'company_name_display',
+  'filing_status',
+  'received_date',
+  'quoted_price',
+  'intermediary_price',
+  'cost_amount',
+  'profit_amount',
+  'info_sender',
+  'payment_status',
+  'assigned_staff_id',
+  'notes',
+  'case_code',
+  'due_date'
+])
+
+type SortMode = 'sheet_desc' | 'date_desc' | 'profit_desc'
+
+function formatPlainNumber(amount: number | null | undefined): string {
+  const n = Number(amount) || 0
+  if (!n) return ''
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(n)
+}
+
+function mapFilingToKanban(filingStatus: string | null): KanbanStatus {
+  const s = (filingStatus || '').toLowerCase()
+  if (s.includes('hoàn tất') || s.includes('xong')) return 'completed'
+  if (s.includes('đã nộp') || s.includes('nộp')) return 'waiting_authority'
+  if (s.includes('ký') || s.includes('khách')) return 'waiting_customer'
+  return 'new_received'
+}
+
+function getCaseCellValue(c: ServiceCase, key: string): string {
+  switch (key) {
+    case 'service_type_label':
+      return c.service_type_label || c.service?.name || ''
+    case 'company_name_display':
+      return c.company_name_display || c.customer?.company_name || ''
+    case 'filing_status':
+      return c.filing_status || ''
+    case 'received_date':
+      return c.received_date || ''
+    case 'quoted_price':
+      return String(c.quoted_price ?? 0)
+    case 'intermediary_price':
+      return String(c.intermediary_price ?? 0)
+    case 'cost_amount':
+      return String(c.cost_amount ?? 0)
+    case 'profit_amount':
+      return String(c.profit_amount ?? 0)
+    case 'info_sender':
+      return c.info_sender || ''
+    case 'payment_status':
+      return c.payment_status || ''
+    case 'assigned_staff_id':
+      return c.assigned_staff?.full_name || ''
+    case 'notes':
+      return c.notes || ''
+    case 'case_code':
+      return c.case_code || ''
+    case 'due_date':
+      return c.due_date || ''
+    default:
+      return c.custom_fields?.[key] || ''
+  }
+}
+
+function InlineTextCell({
+  value,
+  placeholder,
+  bold,
+  onSave
+}: {
+  value: string
+  placeholder?: string
+  bold?: boolean
+  onSave: (nextVal: string) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(value)
+
+  useEffect(() => {
+    setDraft(value)
+  }, [value])
+
+  const commit = () => {
+    setEditing(false)
+    const trimmed = draft.trim()
+    if (trimmed !== value.trim()) onSave(trimmed)
+  }
+
+  if (editing) {
+    return (
+      <input
+        type="text"
+        autoFocus
+        value={draft}
+        placeholder={placeholder || ''}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          else if (e.key === 'Escape') {
+            setDraft(value)
+            setEditing(false)
+          }
+        }}
+        className={`h-[22px] w-full rounded border border-primary bg-white px-1 text-[9px] text-slate-900 focus:outline-none ${
+          bold ? 'font-semibold text-[9.5px] min-w-[200px]' : 'min-w-[90px]'
+        }`}
+      />
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className={`h-[22px] w-full rounded border border-transparent px-1 text-left whitespace-nowrap hover:border-slate-200 hover:bg-white ${
+        bold ? 'font-semibold text-[9.5px] text-slate-900' : 'text-[9px] text-slate-800'
+      }`}
+    >
+      {value ? (
+        value
+      ) : (
+        <span className="italic text-slate-300">{placeholder || '—'}</span>
+      )}
+    </button>
+  )
+}
+
+function InlineMoneyCell({
+  amount,
+  bold,
+  onSave
+}: {
+  amount: number
+  bold?: boolean
+  onSave: (nextAmount: number) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(amount ? String(amount) : '')
+
+  useEffect(() => {
+    setDraft(amount ? String(amount) : '')
+  }, [amount])
+
+  const commit = () => {
+    setEditing(false)
+    const parsed = Number(draft.replace(/[^\d-]/g, '')) || 0
+    if (parsed !== amount) onSave(parsed)
+  }
+
+  if (editing) {
+    return (
+      <input
+        type="number"
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          else if (e.key === 'Escape') {
+            setDraft(amount ? String(amount) : '')
+            setEditing(false)
+          }
+        }}
+        className="h-[22px] w-20 rounded border border-primary bg-white px-1 text-right font-mono text-[9px] text-slate-900 focus:outline-none"
+      />
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className={`h-[22px] w-full min-w-[52px] rounded border border-transparent px-1 text-right font-mono text-[9px] hover:border-slate-200 hover:bg-white ${
+        bold ? 'font-semibold text-slate-900' : 'text-slate-700'
+      }`}
+    >
+      {formatPlainNumber(amount) || <span className="text-slate-300">—</span>}
+    </button>
+  )
+}
+
+function InlineDateCell({
+  value,
+  onSave
+}: {
+  value: string
+  onSave: (nextDate: string | null) => void
+}) {
+  const [editing, setEditing] = useState(false)
+
+  if (editing) {
+    return (
+      <input
+        type="date"
+        autoFocus
+        value={value}
+        onChange={(e) => {
+          onSave(e.target.value || null)
+          setEditing(false)
+        }}
+        onBlur={() => setEditing(false)}
+        className="h-[22px] w-24 rounded border border-primary bg-white px-1 text-[9px] text-slate-900 focus:outline-none"
+      />
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className="h-[22px] w-full min-w-[56px] rounded border border-transparent px-1 text-left font-mono text-[9px] text-slate-700 hover:border-slate-200 hover:bg-white"
+    >
+      {value ? formatDate(value) : <span className="text-slate-300">—</span>}
+    </button>
+  )
+}
 
 export function CasesPage() {
   const { profile } = useAuth()
@@ -50,39 +283,55 @@ export function CasesPage() {
   const queryClient = useQueryClient()
 
   const canCreate = Permissions.canCreateCaseOrCustomer(profile?.role)
-  const canViewFinance = Permissions.canViewFinance(profile?.role)
   const isAdmin = profile?.role === 'admin'
 
+  const now = new Date()
+  const currentYearStr = String(now.getFullYear())
+
   const [search, setSearch] = useState(searchParams.get('q') || '')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [serviceFilter, setServiceFilter] = useState<string>('all')
-  const [staffFilter, setStaffFilter] = useState<string>('all')
+  const [yearFilter, setYearFilter] = useState(currentYearStr)
+  const [monthFilter, setMonthFilter] = useState('all')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [paymentFilter, setPaymentFilter] = useState('all')
+  const [sortMode, setSortMode] = useState<SortMode>('date_desc')
+  const [pageSize, setPageSize] = useState(25)
   const [page, setPage] = useState(1)
 
   const [createOpen, setCreateOpen] = useState(false)
+  const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
+  const [typeManagerOpen, setTypeManagerOpen] = useState(false)
+  const [filingManagerOpen, setFilingManagerOpen] = useState(false)
+  const [paymentManagerOpen, setPaymentManagerOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ServiceCase | null>(null)
 
   const [form, setForm] = useState({
     customer_id: '',
-    service_id: '',
-    procedure_name: '',
+    service_type_label: '',
+    company_name_display: '',
+    filing_status: 'Mới nhận',
     received_date: new Date().toISOString().slice(0, 10),
-    due_date: '',
+    quoted_price: '',
+    intermediary_price: '',
+    cost_amount: '',
+    info_sender: '',
+    payment_status: 'Chưa thanh toán',
     assigned_staff_id: '',
-    priority: 'medium' as CasePriority,
-    contract_value: '',
-    notes: ''
+    notes: '',
+    custom_fields: {} as Record<string, string>
   })
 
-  useEffect(() => {
-    const newForCustomer = searchParams.get('newForCustomer')
-    if (newForCustomer) {
-      setForm((prev) => ({ ...prev, customer_id: newForCustomer }))
-      setCreateOpen(true)
-      searchParams.delete('newForCustomer')
-      setSearchParams(searchParams, { replace: true })
+  const { data: staffList = [] } = useQuery({
+    queryKey: ['cases-staff-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, employee_code')
+        .eq('is_active', true)
+        .order('full_name')
+      if (error) throw error
+      return data as Pick<Profile, 'id' | 'full_name' | 'employee_code'>[]
     }
-  }, [searchParams, setSearchParams])
+  })
 
   const { data: customers = [] } = useQuery({
     queryKey: ['customers-options'],
@@ -97,113 +346,296 @@ export function CasesPage() {
     }
   })
 
-  const { data: services = [] } = useQuery({
-    queryKey: ['services-options'],
+  useEffect(() => {
+    const newForCustomer = searchParams.get('newForCustomer')
+    if (newForCustomer) {
+      const matched = customers.find((c) => c.id === newForCustomer)
+      setForm((prev) => ({
+        ...prev,
+        customer_id: newForCustomer,
+        company_name_display: matched?.company_name || prev.company_name_display
+      }))
+      setCreateOpen(true)
+      searchParams.delete('newForCustomer')
+      setSearchParams(searchParams, { replace: true })
+    }
+  }, [searchParams, setSearchParams, customers])
+
+  const { data: columns = [] } = useQuery({
+    queryKey: ['case-column-configs'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('services')
-        .select('id, code, name, default_price, default_duration_days')
-        .eq('is_active', true)
-        .order('code')
+        .from('case_column_configs')
+        .select('*')
+        .order('sort_order', { ascending: true })
       if (error) throw error
-      return data as ServiceItem[]
+      return (data || []).map((c) => ({
+        ...c,
+        options: Array.isArray(c.options) ? c.options : []
+      })) as CaseColumnConfig[]
     }
   })
 
-  const { data: staffList = [] } = useQuery({
-    queryKey: ['staff-options'],
+  const { data: typeOptions = [] } = useQuery({
+    queryKey: ['case-service-type-options'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, employee_code')
-        .eq('is_active', true)
-        .order('full_name')
+        .from('case_service_type_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
       if (error) throw error
-      return data as Pick<Profile, 'id' | 'full_name' | 'employee_code'>[]
+      return data as CasePillOption[]
+    }
+  })
+
+  const { data: filingOptions = [] } = useQuery({
+    queryKey: ['case-filing-status-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('case_filing_status_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return data as CasePillOption[]
+    }
+  })
+
+  const { data: paymentOptions = [] } = useQuery({
+    queryKey: ['case-payment-status-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('case_payment_status_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return data as CasePillOption[]
     }
   })
 
   const { data: cases = [], isLoading } = useQuery({
-    queryKey: ['service-cases', canViewFinance],
+    queryKey: ['service-cases'],
     queryFn: async () => {
-      const selectClause = canViewFinance
-        ? '*, customer:customers(id, customer_code, company_name, tax_code, phone), service:services(id, code, name, category_id), assigned_staff:profiles!service_cases_assigned_staff_id_fkey(id, full_name, employee_code), case_financials(*)'
-        : '*, customer:customers(id, customer_code, company_name, tax_code, phone), service:services(id, code, name, category_id), assigned_staff:profiles!service_cases_assigned_staff_id_fkey(id, full_name, employee_code)'
       const { data, error } = await supabase
         .from('service_cases')
-        .select(selectClause)
-        .order('created_at', { ascending: false })
+        .select(
+          '*, customer:customers(id, customer_code, company_name, tax_code, phone), service:services(id, code, name, category_id), assigned_staff:profiles!service_cases_assigned_staff_id_fkey(id, full_name, employee_code)'
+        )
+        .order('row_order', { ascending: true })
       if (error) throw error
-      return data as unknown as ServiceCase[]
+      return (data || []) as unknown as ServiceCase[]
     }
   })
 
-  const handleSelectService = (svcId: string) => {
-    const svc = services.find((s) => s.id === svcId)
-    if (!svc) return
-    const received = new Date(form.received_date || Date.now())
-    received.setDate(received.getDate() + (svc.default_duration_days || 7))
-    setForm((prev) => ({
-      ...prev,
-      service_id: svcId,
-      procedure_name: prev.procedure_name || svc.name,
-      due_date: received.toISOString().slice(0, 10),
-      contract_value: String(svc.default_price || 0)
-    }))
+  const visibleColumns = useMemo(() => columns.filter((c) => c.is_visible), [columns])
+  const customColumns = useMemo(() => columns.filter((c) => !c.is_system), [columns])
+
+  const activeTypes = useMemo(() => typeOptions.filter((o) => o.is_active), [typeOptions])
+  const activeFilings = useMemo(() => filingOptions.filter((o) => o.is_active), [filingOptions])
+  const activePayments = useMemo(() => paymentOptions.filter((o) => o.is_active), [paymentOptions])
+
+  const buildStyleMap = (list: CasePillOption[]) => {
+    const m = new Map<string, { bg: string; text: string }>()
+    for (const o of list) m.set(o.label, { bg: o.bg_color, text: o.text_color })
+    return m
   }
+
+  const typeStyleMap = useMemo(() => buildStyleMap(typeOptions), [typeOptions])
+  const filingStyleMap = useMemo(() => buildStyleMap(filingOptions), [filingOptions])
+  const paymentStyleMap = useMemo(() => buildStyleMap(paymentOptions), [paymentOptions])
+
+  const yearOptions = useMemo(() => {
+    const s = new Set<string>([currentYearStr])
+    for (const c of cases) {
+      const y = (c.received_date || '').slice(0, 4)
+      if (/^\d{4}$/.test(y)) s.add(y)
+    }
+    return Array.from(s).sort((a, b) => Number(b) - Number(a))
+  }, [cases, currentYearStr])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const list = cases.filter((c) => {
+      if (yearFilter !== 'all' || monthFilter !== 'all') {
+        const [y, m] = (c.received_date || '').split('-')
+        if (!y || !m) return false
+        if (yearFilter !== 'all' && y !== yearFilter) return false
+        if (monthFilter !== 'all' && String(Number(m)) !== monthFilter) return false
+      }
+
+      const typeVal = getCaseCellValue(c, 'service_type_label')
+      const filingVal = getCaseCellValue(c, 'filing_status')
+      const payVal = getCaseCellValue(c, 'payment_status')
+      const companyVal = getCaseCellValue(c, 'company_name_display')
+
+      if (typeFilter !== 'all' && typeVal !== typeFilter) return false
+      if (paymentFilter !== 'all' && payVal !== paymentFilter) return false
+      if (!q) return true
+
+      const customMatch = Object.values(c.custom_fields || {}).some((v) =>
+        String(v || '').toLowerCase().includes(q)
+      )
+      return (
+        c.case_code.toLowerCase().includes(q) ||
+        typeVal.toLowerCase().includes(q) ||
+        companyVal.toLowerCase().includes(q) ||
+        filingVal.toLowerCase().includes(q) ||
+        (c.info_sender || '').toLowerCase().includes(q) ||
+        (c.assigned_staff?.full_name || '').toLowerCase().includes(q) ||
+        (c.notes || '').toLowerCase().includes(q) ||
+        customMatch
+      )
+    })
+
+    if (sortMode === 'date_desc') {
+      return [...list].sort((a, b) => {
+        const cmp = (b.received_date || '').localeCompare(a.received_date || '')
+        if (cmp !== 0) return cmp
+        return (b.row_order || 0) - (a.row_order || 0)
+      })
+    }
+    if (sortMode === 'profit_desc') {
+      return [...list].sort((a, b) => (Number(b.profit_amount) || 0) - (Number(a.profit_amount) || 0))
+    }
+    return [...list].sort((a, b) => (b.row_order || 0) - (a.row_order || 0))
+  }, [cases, search, yearFilter, monthFilter, typeFilter, paymentFilter, sortMode])
+
+  const summary = useMemo(() => {
+    let totalQuoted = 0
+    let totalProfit = 0
+    let paidCount = 0
+    for (const c of filtered) {
+      totalQuoted += Number(c.quoted_price) || 0
+      totalProfit += Number(c.profit_amount) || 0
+      if ((c.payment_status || '').toLowerCase().includes('đã thanh toán')) paidCount += 1
+    }
+    return { totalCount: filtered.length, totalQuoted, totalProfit, paidCount }
+  }, [filtered])
+
+  const effectivePageSize = pageSize === 0 ? Math.max(1, filtered.length) : pageSize
+  const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize))
+  const safePage = Math.min(page, totalPages)
+  const paginated = filtered.slice((safePage - 1) * effectivePageSize, safePage * effectivePageSize)
+
+  const updateCellMutation = useMutation({
+    mutationFn: async ({
+      record,
+      columnKey,
+      value
+    }: {
+      record: ServiceCase
+      columnKey: string
+      value: string | number | null
+    }) => {
+      if (SYSTEM_CASE_KEYS.has(columnKey)) {
+        const updates: Record<string, unknown> = { [columnKey]: value }
+
+        if (columnKey === 'filing_status') {
+          updates.kanban_status = mapFilingToKanban(String(value || ''))
+        }
+
+        if (columnKey === 'quoted_price' || columnKey === 'intermediary_price' || columnKey === 'cost_amount') {
+          const quoted = columnKey === 'quoted_price' ? Number(value) || 0 : Number(record.quoted_price) || 0
+          const inter =
+            columnKey === 'intermediary_price' ? Number(value) || 0 : Number(record.intermediary_price) || 0
+          const cost = columnKey === 'cost_amount' ? Number(value) || 0 : Number(record.cost_amount) || 0
+          updates.profit_amount = quoted - inter - cost
+        }
+
+        if (columnKey === 'service_type_label' || columnKey === 'company_name_display') {
+          const nextLoai =
+            columnKey === 'service_type_label' ? String(value || '') : record.service_type_label || ''
+          const nextCty =
+            columnKey === 'company_name_display' ? String(value || '') : record.company_name_display || ''
+          updates.procedure_name = [nextLoai, nextCty].filter(Boolean).join(' - ') || record.procedure_name
+        }
+
+        const { error } = await supabase.from('service_cases').update(updates).eq('id', record.id)
+        if (error) throw error
+      } else {
+        const nextCustom = { ...(record.custom_fields || {}) }
+        if (value === null || value === '') delete nextCustom[columnKey]
+        else nextCustom[columnKey] = String(value)
+        const { error } = await supabase
+          .from('service_cases')
+          .update({ custom_fields: nextCustom })
+          .eq('id', record.id)
+        if (error) throw error
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
 
   const createMutation = useMutation({
     mutationFn: async () => {
+      const loai = form.service_type_label.trim()
+      const cty = form.company_name_display.trim()
+      if (!cty) throw new Error('Vui lòng nhập tên Công ty')
+      const quoted = Number(form.quoted_price) || 0
+      const inter = Number(form.intermediary_price) || 0
+      const cost = Number(form.cost_amount) || 0
+      const profit = quoted - inter - cost
+
+      const cleanedCustom: Record<string, string> = {}
+      for (const [k, v] of Object.entries(form.custom_fields)) {
+        if ((v || '').trim()) cleanedCustom[k] = v.trim()
+      }
+
       const { data: created, error } = await supabase
         .from('service_cases')
         .insert({
           case_code: '',
-          customer_id: form.customer_id,
-          service_id: form.service_id,
-          procedure_name: form.procedure_name.trim(),
-          received_date: form.received_date,
-          due_date: form.due_date || null,
-          assigned_staff_id: form.assigned_staff_id || profile?.id || null,
-          priority: form.priority,
+          customer_id: form.customer_id || null,
+          service_id: null,
+          procedure_name: [loai, cty].filter(Boolean).join(' - '),
+          service_type_label: loai || null,
+          company_name_display: cty,
+          filing_status: form.filing_status || 'Mới nhận',
+          kanban_status: mapFilingToKanban(form.filing_status),
+          received_date: form.received_date || new Date().toISOString().slice(0, 10),
+          quoted_price: quoted,
+          intermediary_price: inter,
+          cost_amount: cost,
+          profit_amount: profit,
+          info_sender: form.info_sender.trim() || null,
+          payment_status: form.payment_status || 'Chưa thanh toán',
           notes: form.notes.trim() || null,
-          created_by: profile?.id
+          custom_fields: cleanedCustom,
+          assigned_staff_id: form.assigned_staff_id || profile?.id || null,
+          created_by: profile?.id || null
         })
         .select()
         .single()
       if (error) throw error
-
-      if (canViewFinance && form.contract_value !== '' && created) {
-        await supabase
-          .from('case_financials')
-          .update({ contract_value: Number(form.contract_value) || 0 })
-          .eq('case_id', created.id)
-      }
       return created
     },
     onSuccess: (created) => {
-      toast.success(`Đã tạo hồ sơ ${created.case_code} & tự động khởi tạo quy trình xử lý`)
+      toast.success(`Đã thêm hồ sơ ${created.case_code || ''}`)
       queryClient.invalidateQueries({ queryKey: ['service-cases'] })
       setCreateOpen(false)
       setForm({
         customer_id: '',
-        service_id: '',
-        procedure_name: '',
+        service_type_label: activeTypes[0]?.label || '',
+        company_name_display: '',
+        filing_status: activeFilings[0]?.label || 'Mới nhận',
         received_date: new Date().toISOString().slice(0, 10),
-        due_date: '',
-        assigned_staff_id: '',
-        priority: 'medium',
-        contract_value: '',
-        notes: ''
+        quoted_price: '',
+        intermediary_price: '',
+        cost_amount: '',
+        info_sender: '',
+        payment_status: activePayments[1]?.label || 'Chưa thanh toán',
+        assigned_staff_id: profile?.id || '',
+        notes: '',
+        custom_fields: {}
       })
     },
-    onError: (e: Error) => toast.error(e.message)
+    onError: (err: Error) => toast.error(err.message)
   })
 
   const deleteMutation = useMutation({
     mutationFn: async (c: ServiceCase) => {
-      if (c.kanban_status === 'completed') {
-        throw new Error('Không được phép xóa hồ sơ đã hoàn thành!')
-      }
       const { error } = await supabase.from('service_cases').delete().eq('id', c.id)
       if (error) throw error
     },
@@ -212,53 +644,131 @@ export function CasesPage() {
       queryClient.invalidateQueries({ queryKey: ['service-cases'] })
       setDeleteTarget(null)
     },
-    onError: (e: Error) => toast.error(e.message)
+    onError: (err: Error) => toast.error(err.message)
   })
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return cases.filter((c) => {
-      if (statusFilter !== 'all' && c.kanban_status !== statusFilter) return false
-      if (serviceFilter !== 'all' && c.service_id !== serviceFilter) return false
-      if (staffFilter !== 'all' && c.assigned_staff_id !== staffFilter) return false
-      if (!q) return true
-      return (
-        c.case_code.toLowerCase().includes(q) ||
-        c.procedure_name.toLowerCase().includes(q) ||
-        (c.customer?.company_name || '').toLowerCase().includes(q) ||
-        (c.customer?.tax_code || '').toLowerCase().includes(q)
-      )
+  const exportToExcel = () => {
+    const rows = filtered.map((c) => {
+      const obj: Record<string, string | number> = {}
+      for (const col of visibleColumns) {
+        if (col.field_type === 'currency') {
+          obj[col.label] = Number(getCaseCellValue(c, col.column_key)) || 0
+        } else if (col.field_type === 'date') {
+          const raw = getCaseCellValue(c, col.column_key)
+          obj[col.label] = raw ? formatDate(raw) : ''
+        } else {
+          obj[col.label] = getCaseCellValue(c, col.column_key)
+        }
+      }
+      return obj
     })
-  }, [cases, search, statusFilter, serviceFilter, staffFilter])
+    const ws = XLSX.utils.json_to_sheet(rows)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'DV_KHAC_2026')
+    XLSX.writeFile(wb, 'Ho_So_Dich_Vu_BongSen.xlsx')
+    toast.success(`Đã xuất ${rows.length} hồ sơ ra Excel`)
+  }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const formProfitPreview =
+    (Number(form.quoted_price) || 0) -
+    (Number(form.intermediary_price) || 0) -
+    (Number(form.cost_amount) || 0)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+    <div className="space-y-2">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900">Quản lý Hồ sơ dịch vụ</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi toàn bộ hồ sơ thủ tục, thời hạn xử lý, quy trình từng bước và công nợ.
+            Theo dõi doanh thu, chi phí, lợi nhuận &amp; tiến độ hồ sơ theo cấu trúc DV KHÁC_2026; hỗ trợ thêm cột &amp; tự define droplist.
           </p>
         </div>
-        {canCreate && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Tiếp nhận hồ sơ mới
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+          {canCreate && (
+            <Button
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => {
+                setForm((prev) => ({
+                  ...prev,
+                  service_type_label: prev.service_type_label || activeTypes[0]?.label || '',
+                  filing_status: prev.filing_status || activeFilings[2]?.label || 'Mới nhận',
+                  payment_status: prev.payment_status || activePayments[1]?.label || 'Chưa thanh toán',
+                  assigned_staff_id: prev.assigned_staff_id || profile?.id || ''
+                }))
+                setCreateOpen(true)
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Tiếp nhận hồ sơ
+            </Button>
+          )}
+          {canCreate && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => setColumnsDialogOpen(true)}
+            >
+              <Columns3 className="h-4 w-4" />
+              Tùy chỉnh cột ({visibleColumns.length})
+            </Button>
+          )}
+          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={exportToExcel}>
+            <Download className="h-4 w-4" />
+            Xuất Excel
           </Button>
-        )}
+        </div>
       </div>
 
-      {/* Bộ lọc */}
+      {/* KPI tổng hợp */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <Card>
+          <CardContent className="px-3 py-2 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] text-slate-500">Tổng số hồ sơ (theo bộ lọc)</div>
+              <div className="text-base font-bold text-slate-900">
+                {summary.totalCount}{' '}
+                <span className="text-[11px] font-normal text-emerald-600">
+                  ({summary.paidCount} đã thanh toán)
+                </span>
+              </div>
+            </div>
+            <Briefcase className="h-5 w-5 text-blue-500/70" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="px-3 py-2 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] text-slate-500">Tổng Giá KH</div>
+              <div className="text-base font-bold text-slate-900">
+                {formatCurrency(summary.totalQuoted)}
+              </div>
+            </div>
+            <Wallet className="h-5 w-5 text-indigo-500/70" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="px-3 py-2 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] text-slate-500">Tổng LN</div>
+              <div className="text-base font-bold text-emerald-700">
+                {formatCurrency(summary.totalProfit)}
+              </div>
+            </div>
+            <TrendingUp className="h-5 w-5 text-emerald-500/70" />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bộ lọc gọn */}
       <Card>
-        <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap lg:flex-nowrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[160px]">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
-              placeholder="Tìm mã hồ sơ, tên KH, MST..."
-              className="pl-9"
+              placeholder="Tìm công ty, loại DV, người gửi, ghi chú..."
+              className="pl-8 h-7 text-xs"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -266,175 +776,447 @@ export function CasesPage() {
               }}
             />
           </div>
-          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1) }}>
-            <SelectTrigger>
-              <SelectValue placeholder="Trạng thái" />
+          <Select
+            value={yearFilter}
+            onValueChange={(v) => {
+              setYearFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
+              <SelectValue placeholder="Năm" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-              {KANBAN_COLUMNS.map((col) => (
-                <SelectItem key={col.id} value={col.id}>
-                  {col.label}
+              <SelectItem value="all">Tất cả năm</SelectItem>
+              {yearOptions.map((y) => (
+                <SelectItem key={y} value={y}>
+                  Năm {y}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={serviceFilter} onValueChange={(v) => { setServiceFilter(v); setPage(1) }}>
-            <SelectTrigger>
+          <Select
+            value={monthFilter}
+            onValueChange={(v) => {
+              setMonthFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
+              <SelectValue placeholder="Tháng" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả tháng</SelectItem>
+              {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((m) => (
+                <SelectItem key={m} value={m}>
+                  Tháng {m}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={typeFilter}
+            onValueChange={(v) => {
+              setTypeFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
               <SelectValue placeholder="Loại dịch vụ" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tất cả dịch vụ</SelectItem>
-              {services.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
+              <SelectItem value="all">Tất cả loại dịch vụ</SelectItem>
+              {activeTypes.map((t) => (
+                <SelectItem key={t.id} value={t.label}>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                    style={{ backgroundColor: t.bg_color, color: t.text_color }}
+                  >
+                    {t.label}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={staffFilter} onValueChange={(v) => { setStaffFilter(v); setPage(1) }}>
-            <SelectTrigger>
-              <SelectValue placeholder="Nhân viên" />
+          <Select
+            value={paymentFilter}
+            onValueChange={(v) => {
+              setPaymentFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
+              <SelectValue placeholder="TTTT" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tất cả nhân viên</SelectItem>
-              {staffList.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.full_name}
+              <SelectItem value="all">Tất cả TTTT</SelectItem>
+              {activePayments.map((p) => (
+                <SelectItem key={p.id} value={p.label}>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                    style={{ backgroundColor: p.bg_color, color: p.text_color }}
+                  >
+                    {p.label}
+                  </span>
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="date_desc">Ngày mới → cũ</SelectItem>
+              <SelectItem value="sheet_desc">Mới nhập gần nhất</SelectItem>
+              <SelectItem value="profit_desc">LN cao → thấp</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
       </Card>
 
-      {/* Bảng hồ sơ */}
+      {/* Bảng Hồ sơ dịch vụ */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Danh sách hồ sơ ({filtered.length})</CardTitle>
+        <CardHeader className="py-1.5 px-3 flex flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-xs font-semibold">
+            Danh sách hồ sơ dịch vụ ({filtered.length})
+          </CardTitle>
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <span>Hiển thị:</span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(v) => {
+                setPageSize(Number(v))
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="h-6 w-24 text-[11px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="25">25 dòng</SelectItem>
+                <SelectItem value="50">50 dòng</SelectItem>
+                <SelectItem value="100">100 dòng</SelectItem>
+                <SelectItem value="0">Tất cả</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 border-y border-slate-200 text-xs text-slate-500 uppercase">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 border-y border-slate-200 text-[10px] text-slate-600 uppercase">
               <tr>
-                <th className="px-4 py-3">Mã / Thủ tục</th>
-                <th className="px-4 py-3">Khách hàng</th>
-                <th className="px-4 py-3">Phụ trách</th>
-                <th className="px-4 py-3">Deadline</th>
-                <th className="px-4 py-3">Ưu tiên</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                {canViewFinance && <th className="px-4 py-3 text-right">Hợp đồng / Công nợ</th>}
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th className="px-1 py-1.5 text-center whitespace-nowrap font-semibold">Thao tác</th>
+                {visibleColumns.map((col) => {
+                  const hasGear =
+                    canCreate &&
+                    (col.field_type === 'type_select' ||
+                      col.field_type === 'filing_select' ||
+                      col.field_type === 'payment_select')
+                  return (
+                    <th
+                      key={col.id}
+                      className={`px-1 py-1.5 whitespace-nowrap font-semibold ${
+                        col.field_type === 'currency' ? 'text-right' : ''
+                      }`}
+                    >
+                      <div className="inline-flex items-center gap-1">
+                        <span>{col.label}</span>
+                        {hasGear && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (col.field_type === 'type_select') setTypeManagerOpen(true)
+                              else if (col.field_type === 'filing_select') setFilingManagerOpen(true)
+                              else setPaymentManagerOpen(true)
+                            }}
+                            className="text-slate-400 hover:text-primary"
+                            title={`Define ${col.label}`}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </th>
+                  )
+                })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 text-[9px] leading-tight">
               {isLoading ? (
                 <tr>
-                  <td colSpan={canViewFinance ? 8 : 7} className="px-4 py-8 text-center text-xs text-slate-400">
-                    Đang tải danh sách hồ sơ...
+                  <td
+                    colSpan={visibleColumns.length + 1}
+                    className="px-4 py-8 text-center text-xs text-slate-400"
+                  >
+                    Đang tải dữ liệu hồ sơ dịch vụ...
                   </td>
                 </tr>
               ) : paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={canViewFinance ? 8 : 7} className="px-4 py-8 text-center text-xs text-slate-400">
-                    Không có hồ sơ phù hợp
+                  <td
+                    colSpan={visibleColumns.length + 1}
+                    className="px-4 py-8 text-center text-xs text-slate-400"
+                  >
+                    Không có hồ sơ dịch vụ phù hợp
                   </td>
                 </tr>
               ) : (
-                paginated.map((c) => {
-                  const overdue = isOverdue(c.due_date, c.kanban_status)
-                  return (
-                    <tr key={c.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
+                paginated.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50/70">
+                    <td className="px-1 py-0.5 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-0.5">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-5 w-5"
+                          title="Mở chi tiết & quy trình"
                           onClick={() => navigate(`/cases/${c.id}`)}
-                          className="text-left group"
                         >
-                          <div className="font-semibold text-primary group-hover:underline">{c.case_code}</div>
-                          <div className="text-xs font-medium text-slate-900 mt-0.5">{c.procedure_name}</div>
-                          <div className="text-[11px] text-slate-400">{c.service?.name}</div>
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div className="font-medium text-slate-900">{c.customer?.company_name}</div>
-                        <div className="text-slate-500">MST: {c.customer?.tax_code || '—'}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-700">
-                        {c.assigned_staff?.full_name || 'Chưa phân công'}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div className={overdue ? 'text-red-600 font-semibold flex items-center gap-1' : 'text-slate-600'}>
-                          {overdue && <AlertCircle className="h-3.5 w-3.5" />}
-                          {formatDate(c.due_date)}
-                        </div>
-                        <div className="text-[11px] text-slate-400">Nhận: {formatDate(c.received_date)}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <PriorityBadge priority={c.priority} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <KanbanStatusBadge status={c.kanban_status} />
-                      </td>
-                      {canViewFinance && (
-                        <td className="px-4 py-3 text-right text-xs">
-                          <div className="font-semibold text-slate-900">
-                            {formatCurrency(c.case_financials?.contract_value)}
-                          </div>
-                          <div
-                            className={
-                              (c.case_financials?.remaining_debt || 0) > 0
-                                ? 'text-amber-600 font-medium'
-                                : 'text-emerald-600'
-                            }
-                          >
-                            Nợ: {formatCurrency(c.case_financials?.remaining_debt)}
-                          </div>
-                        </td>
-                      )}
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
+                          <Eye className="h-3 w-3 text-slate-600" />
+                        </Button>
+                        {isAdmin && (
                           <Button
                             size="icon"
                             variant="ghost"
-                            title="Mở chi tiết & quy trình"
-                            onClick={() => navigate(`/cases/${c.id}`)}
+                            className="h-5 w-5"
+                            title="Xóa hồ sơ"
+                            onClick={() => setDeleteTarget(c)}
                           >
-                            <Eye className="h-4 w-4 text-slate-600" />
+                            <Trash2 className="h-3 w-3 text-red-500" />
                           </Button>
-                          {isAdmin && c.kanban_status !== 'completed' && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Xóa hồ sơ"
-                              onClick={() => setDeleteTarget(c)}
+                        )}
+                      </div>
+                    </td>
+                    {visibleColumns.map((col) => {
+                      const rawVal = getCaseCellValue(c, col.column_key)
+
+                      if (
+                        col.field_type === 'type_select' ||
+                        col.field_type === 'filing_select' ||
+                        col.field_type === 'payment_select'
+                      ) {
+                        const list =
+                          col.field_type === 'type_select'
+                            ? activeTypes
+                            : col.field_type === 'filing_select'
+                              ? activeFilings
+                              : activePayments
+                        const styleMap =
+                          col.field_type === 'type_select'
+                            ? typeStyleMap
+                            : col.field_type === 'filing_select'
+                              ? filingStyleMap
+                              : paymentStyleMap
+                        const style = rawVal ? styleMap.get(rawVal) : undefined
+                        const hasOption = !rawVal || list.some((o) => o.label === rawVal)
+
+                        return (
+                          <td key={col.id} className="px-1 py-0.5 whitespace-nowrap">
+                            <Select
+                              value={rawVal || EMPTY_SELECT}
+                              onValueChange={(v) =>
+                                updateCellMutation.mutate({
+                                  record: c,
+                                  columnKey: col.column_key,
+                                  value: v === EMPTY_SELECT ? null : v
+                                })
+                              }
                             >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
+                              <SelectTrigger className="h-[22px] w-auto min-w-0 border-slate-200 bg-white px-1 py-0 text-[9px] gap-0.5 [&_svg]:h-3 [&_svg]:w-3">
+                                <SelectValue>
+                                  {rawVal ? (
+                                    <span
+                                      className="inline-flex items-center px-1.5 py-0 rounded-full text-[9px] leading-[15px] font-medium whitespace-nowrap"
+                                      style={{
+                                        backgroundColor: style?.bg || '#e2e8f0',
+                                        color: style?.text || '#334155'
+                                      }}
+                                    >
+                                      {rawVal}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-300">— Chọn —</span>
+                                  )}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={EMPTY_SELECT}>— Trống —</SelectItem>
+                                {list.map((opt) => (
+                                  <SelectItem key={opt.id} value={opt.label}>
+                                    <span
+                                      className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                      style={{
+                                        backgroundColor: opt.bg_color,
+                                        color: opt.text_color
+                                      }}
+                                    >
+                                      {opt.label}
+                                    </span>
+                                  </SelectItem>
+                                ))}
+                                {!hasOption && rawVal && <SelectItem value={rawVal}>{rawVal}</SelectItem>}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                        )
+                      }
+
+                      if (col.column_key === 'assigned_staff_id') {
+                        return (
+                          <td key={col.id} className="px-1 py-0.5 whitespace-nowrap">
+                            <Select
+                              value={c.assigned_staff_id || EMPTY_SELECT}
+                              onValueChange={(v) =>
+                                updateCellMutation.mutate({
+                                  record: c,
+                                  columnKey: 'assigned_staff_id',
+                                  value: v === EMPTY_SELECT ? null : v
+                                })
+                              }
+                            >
+                              <SelectTrigger className="h-[22px] w-auto min-w-0 px-1 py-0 text-[9px] bg-white gap-0.5 [&_svg]:h-3 [&_svg]:w-3">
+                                <SelectValue placeholder="— Chọn —">
+                                  {c.assigned_staff?.full_name || (
+                                    <span className="text-slate-300">— Chọn —</span>
+                                  )}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={EMPTY_SELECT}>— Chưa gán —</SelectItem>
+                                {staffList.map((s) => (
+                                  <SelectItem key={s.id} value={s.id}>
+                                    {s.full_name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                        )
+                      }
+
+                      if (col.field_type === 'select') {
+                        return (
+                          <td key={col.id} className="px-1 py-0.5 whitespace-nowrap">
+                            <Select
+                              value={rawVal || EMPTY_SELECT}
+                              onValueChange={(v) =>
+                                updateCellMutation.mutate({
+                                  record: c,
+                                  columnKey: col.column_key,
+                                  value: v === EMPTY_SELECT ? null : v
+                                })
+                              }
+                            >
+                              <SelectTrigger className="h-[22px] w-auto min-w-0 px-1 py-0 text-[9px] bg-white gap-0.5 [&_svg]:h-3 [&_svg]:w-3">
+                                <SelectValue placeholder="— Chọn —" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value={EMPTY_SELECT}>— Trống —</SelectItem>
+                                {col.options.map((opt) => (
+                                  <SelectItem key={opt} value={opt}>
+                                    {opt}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                        )
+                      }
+
+                      if (col.field_type === 'currency') {
+                        return (
+                          <td key={col.id} className="px-0.5 py-0.5 whitespace-nowrap">
+                            <InlineMoneyCell
+                              amount={Number(rawVal) || 0}
+                              bold={col.column_key === 'profit_amount'}
+                              onSave={(nextAmount) =>
+                                updateCellMutation.mutate({
+                                  record: c,
+                                  columnKey: col.column_key,
+                                  value: SYSTEM_CASE_KEYS.has(col.column_key)
+                                    ? nextAmount
+                                    : String(nextAmount)
+                                })
+                              }
+                            />
+                          </td>
+                        )
+                      }
+
+                      if (col.field_type === 'date') {
+                        return (
+                          <td key={col.id} className="px-0.5 py-0.5 whitespace-nowrap">
+                            <InlineDateCell
+                              value={rawVal}
+                              onSave={(nextDate) =>
+                                updateCellMutation.mutate({
+                                  record: c,
+                                  columnKey: col.column_key,
+                                  value: nextDate
+                                })
+                              }
+                            />
+                          </td>
+                        )
+                      }
+
+                      if (col.column_key === 'case_code') {
+                        return (
+                          <td key={col.id} className="px-2 py-0.5 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/cases/${c.id}`)}
+                              className="font-mono text-[9px] font-semibold text-primary hover:underline"
+                            >
+                              {rawVal}
+                            </button>
+                          </td>
+                        )
+                      }
+
+                      return (
+                        <td key={col.id} className="px-1 py-0.5 whitespace-nowrap">
+                          <InlineTextCell
+                            value={rawVal}
+                            bold={col.column_key === 'company_name_display'}
+                            placeholder={col.column_key === 'notes' ? 'Ghi chú...' : '—'}
+                            onSave={(nextVal) =>
+                              updateCellMutation.mutate({
+                                record: c,
+                                columnKey: col.column_key,
+                                value: nextVal || null
+                              })
+                            }
+                          />
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
+            <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 text-xs text-slate-500">
               <span>
-                Trang {page} / {totalPages}
+                Trang {safePage} / {totalPages} (tổng {filtered.length} hồ sơ)
               </span>
               <div className="flex gap-1">
-                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
                   <ChevronRight className="h-4 w-4" />
                 </Button>
@@ -446,28 +1228,31 @@ export function CasesPage() {
 
       {/* Dialog Tiếp nhận hồ sơ mới */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Tiếp nhận hồ sơ dịch vụ mới</DialogTitle>
+        <DialogContent className="max-w-2xl p-4 gap-2 max-h-[95vh] overflow-y-auto">
+          <DialogHeader className="pb-1">
+            <DialogTitle className="text-base">Tiếp nhận hồ sơ dịch vụ mới</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(e) => {
               e.preventDefault()
               createMutation.mutate()
             }}
-            className="space-y-3"
+            className="space-y-2.5"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <div className="space-y-1 sm:col-span-2">
-                <Label>Khách hàng *</Label>
-                <Select value={form.customer_id} onValueChange={(v) => setForm({ ...form, customer_id: v })}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Chọn doanh nghiệp / hộ kinh doanh" />
+                <Label className="text-xs">Loại dịch vụ *</Label>
+                <Select
+                  value={form.service_type_label}
+                  onValueChange={(v) => setForm({ ...form, service_type_label: v })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Chọn loại dịch vụ" />
                   </SelectTrigger>
                   <SelectContent>
-                    {customers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.customer_code} — {c.company_name} {c.tax_code ? `(${c.tax_code})` : ''}
+                    {activeTypes.map((t) => (
+                      <SelectItem key={t.id} value={t.label}>
+                        {t.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -475,15 +1260,18 @@ export function CasesPage() {
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <Label>Loại dịch vụ *</Label>
-                <Select value={form.service_id} onValueChange={handleSelectService}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Chọn dịch vụ theo danh mục" />
+                <Label className="text-xs">Trạng thái</Label>
+                <Select
+                  value={form.filing_status}
+                  onValueChange={(v) => setForm({ ...form, filing_status: v })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {services.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.code} — {s.name}
+                    {activeFilings.map((f) => (
+                      <SelectItem key={f.id} value={f.label}>
+                        {f.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -491,43 +1279,110 @@ export function CasesPage() {
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <Label>Tên thủ tục cụ thể *</Label>
+                <Label className="text-xs">Tên Công ty *</Label>
                 <Input
                   required
-                  placeholder="VD: Thành lập Công ty TNHH 1TV An Phát"
-                  value={form.procedure_name}
-                  onChange={(e) => setForm({ ...form, procedure_name: e.target.value })}
+                  className="h-8 text-xs"
+                  placeholder="VD: Đông Dương Xanh, Phúc Hưng..."
+                  value={form.company_name_display}
+                  onChange={(e) => setForm({ ...form, company_name_display: e.target.value })}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label>Ngày tiếp nhận *</Label>
+                <Label className="text-xs">Ngày</Label>
                 <Input
                   type="date"
-                  required
+                  className="h-8 text-xs"
                   value={form.received_date}
                   onChange={(e) => setForm({ ...form, received_date: e.target.value })}
                 />
               </div>
+
               <div className="space-y-1">
-                <Label>Ngày dự kiến hoàn thành</Label>
+                <Label className="text-xs">TTTT</Label>
+                <Select
+                  value={form.payment_status}
+                  onValueChange={(v) => setForm({ ...form, payment_status: v })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activePayments.map((p) => (
+                      <SelectItem key={p.id} value={p.label}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Giá KH (VNĐ)</Label>
                 <Input
-                  type="date"
-                  value={form.due_date}
-                  onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+                  type="number"
+                  min={0}
+                  className="h-8 text-xs"
+                  value={form.quoted_price}
+                  onChange={(e) => setForm({ ...form, quoted_price: e.target.value })}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label>Nhân viên phụ trách</Label>
+                <Label className="text-xs">Giá TG (VNĐ)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  className="h-8 text-xs"
+                  value={form.intermediary_price}
+                  onChange={(e) => setForm({ ...form, intermediary_price: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">CP (VNĐ)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  className="h-8 text-xs"
+                  value={form.cost_amount}
+                  onChange={(e) => setForm({ ...form, cost_amount: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">LN (Tự tính)</Label>
+                <Input
+                  readOnly
+                  value={formatCurrency(formProfitPreview)}
+                  className="h-8 text-xs bg-slate-50 font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Người gửi</Label>
+                <Input
+                  className="h-8 text-xs"
+                  placeholder="VD: Hân CKS, Bút CKS, KH..."
+                  value={form.info_sender}
+                  onChange={(e) => setForm({ ...form, info_sender: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Người làm</Label>
                 <Select
-                  value={form.assigned_staff_id}
-                  onValueChange={(v) => setForm({ ...form, assigned_staff_id: v })}
+                  value={form.assigned_staff_id || profile?.id || EMPTY_SELECT}
+                  onValueChange={(v) =>
+                    setForm({ ...form, assigned_staff_id: v === EMPTY_SELECT ? '' : v })
+                  }
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Chọn nhân viên" />
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Chọn người làm" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={EMPTY_SELECT}>— Chưa gán —</SelectItem>
                     {staffList.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.full_name}
@@ -538,61 +1393,116 @@ export function CasesPage() {
               </div>
 
               <div className="space-y-1">
-                <Label>Mức độ ưu tiên</Label>
-                <Select
-                  value={form.priority}
-                  onValueChange={(v) => setForm({ ...form, priority: v as CasePriority })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="low">Thấp</SelectItem>
-                    <SelectItem value="medium">Trung bình</SelectItem>
-                    <SelectItem value="high">Cao</SelectItem>
-                    <SelectItem value="urgent">Khẩn cấp</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {canViewFinance && (
-                <div className="space-y-1 sm:col-span-2">
-                  <Label>Giá trị hợp đồng (VNĐ)</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={form.contract_value}
-                    onChange={(e) => setForm({ ...form, contract_value: e.target.value })}
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1 sm:col-span-2">
-                <Label>Ghi chú tiếp nhận</Label>
-                <Textarea
-                  rows={2}
+                <Label className="text-xs">Ghi chú</Label>
+                <Input
+                  className="h-8 text-xs"
+                  placeholder="Ghi chú..."
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 />
               </div>
+
+              {customColumns.map((col) => (
+                <div key={col.id} className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">{col.label}</Label>
+                  {col.field_type === 'select' ? (
+                    <Select
+                      value={form.custom_fields[col.column_key] || EMPTY_SELECT}
+                      onValueChange={(v) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          custom_fields: {
+                            ...prev.custom_fields,
+                            [col.column_key]: v === EMPTY_SELECT ? '' : v
+                          }
+                        }))
+                      }
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="— Chọn —" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={EMPTY_SELECT}>— Trống —</SelectItem>
+                        {col.options.map((opt) => (
+                          <SelectItem key={opt} value={opt}>
+                            {opt}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      className="h-8 text-xs"
+                      type={col.field_type === 'date' ? 'date' : col.field_type === 'number' ? 'number' : 'text'}
+                      value={form.custom_fields[col.column_key] || ''}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          custom_fields: { ...prev.custom_fields, [col.column_key]: e.target.value }
+                        }))
+                      }
+                    />
+                  )}
+                </div>
+              ))}
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+
+            <DialogFooter className="pt-1">
+              <Button type="button" size="sm" variant="outline" onClick={() => setCreateOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || !form.customer_id || !form.service_id}>
-                {createMutation.isPending ? 'Đang khởi tạo...' : 'Tạo hồ sơ & Quy trình'}
+              <Button type="submit" size="sm" disabled={createMutation.isPending}>
+                {createMutation.isPending ? 'Đang lưu...' : 'Lưu hồ sơ'}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
+      <CaseColumnsDialog
+        open={columnsDialogOpen}
+        onOpenChange={setColumnsDialogOpen}
+        columns={columns}
+      />
+
+      <CasePillManagerDialog
+        open={typeManagerOpen}
+        onOpenChange={setTypeManagerOpen}
+        title="Define Loại dịch vụ"
+        description="Thêm, sửa tên, đổi màu thẻ cho droplist cột Loại."
+        tableName="case_service_type_options"
+        recordField="service_type_label"
+        queryKey="case-service-type-options"
+        options={typeOptions}
+      />
+
+      <CasePillManagerDialog
+        open={filingManagerOpen}
+        onOpenChange={setFilingManagerOpen}
+        title="Define Trạng thái"
+        description="Thêm, sửa tên, đổi màu thẻ cho droplist cột Trạng thái."
+        tableName="case_filing_status_options"
+        recordField="filing_status"
+        queryKey="case-filing-status-options"
+        options={filingOptions}
+      />
+
+      <CasePillManagerDialog
+        open={paymentManagerOpen}
+        onOpenChange={setPaymentManagerOpen}
+        title="Define TTTT"
+        description="Thêm, sửa tên, đổi màu thẻ cho droplist cột TTTT."
+        tableName="case_payment_status_options"
+        recordField="payment_status"
+        queryKey="case-payment-status-options"
+        options={paymentOptions}
+      />
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title="Xóa hồ sơ dịch vụ"
-        description={`Bạn có chắc muốn xóa hồ sơ ${deleteTarget?.case_code}? Thao tác này sẽ ghi vào Audit Log.`}
+        title="Xác nhận xóa hồ sơ"
+        description={`Bạn có chắc muốn xóa hồ sơ "${deleteTarget?.company_name_display || deleteTarget?.case_code}"?`}
         loading={deleteMutation.isPending}
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
       />

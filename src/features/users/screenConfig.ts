@@ -3,11 +3,11 @@ import type { AppRole } from '@/types/database'
 export type ScreenKey =
   | 'dashboard'
   | 'customers'
+  | 'tax_reports'
+  | 'cks_reconciliation'
   | 'cases'
-  | 'tasks'
-  | 'kanban'
-  | 'employees'
   | 'finance'
+  | 'other_debt'
   | 'documents'
   | 'reports'
   | 'settings'
@@ -23,26 +23,41 @@ export interface ScreenDefinition {
 export const APP_SCREENS: ScreenDefinition[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/', description: 'Tổng quan chỉ số & biểu đồ thống kê' },
   { key: 'customers', label: 'Khách hàng', path: '/customers', description: 'Quản lý khách hàng (CRM)' },
+  {
+    key: 'tax_reports',
+    label: 'Báo cáo Thuế - BCTC',
+    path: '/tax-reports',
+    description: 'Tracking tiến độ báo cáo Thuế hàng quý & BCTC cho khách hàng đang hoạt động'
+  },
   { key: 'cases', label: 'Hồ sơ dịch vụ', path: '/cases', description: 'Danh sách & chi tiết hồ sơ dịch vụ' },
-  { key: 'tasks', label: 'Công việc', path: '/tasks', description: 'Danh sách công việc & tiến độ được giao' },
-  { key: 'kanban', label: 'Kanban', path: '/kanban', description: 'Bảng kéo thả 8 trạng thái hồ sơ' },
-  { key: 'employees', label: 'Nhân viên', path: '/employees', description: 'Danh sách nhân viên & hiệu suất' },
-  { key: 'finance', label: 'Tài chính', path: '/finance', description: 'Hợp đồng, thanh toán & công nợ (RLS khóa theo vai trò)' },
+  { key: 'finance', label: 'Công nợ DVKT', path: '/finance', description: 'Theo dõi danh sách khách hàng & công nợ DVKT' },
+  {
+    key: 'other_debt',
+    label: 'Công nợ DV KHÁC',
+    path: '/other-debt',
+    description: 'Theo dõi công nợ trung gian (Giá TG) theo Người gửi từ Hồ sơ dịch vụ'
+  },
+  {
+    key: 'cks_reconciliation',
+    label: 'Đối soát CKS - HĐĐT',
+    path: '/cks-reconciliation',
+    description: 'Theo dõi và đối soát thanh toán Chữ ký số & Hóa đơn điện tử'
+  },
   { key: 'documents', label: 'Tài liệu', path: '/documents', description: 'Kho lưu trữ tài liệu & chứng từ' },
   { key: 'reports', label: 'Báo cáo', path: '/reports', description: 'Báo cáo tổng hợp & xuất Excel' },
-  { key: 'settings', label: 'Cài đặt', path: '/settings', description: 'Danh mục dịch vụ, quy trình, Audit Log, Google Sheets' },
-  { key: 'user_access', label: 'User & Phân quyền', path: '/user-access', description: 'Tạo user, vai trò và phân quyền màn hình Show/Hide' }
+  { key: 'settings', label: 'Cấu hình hệ thống', path: '/settings', description: 'Danh mục dịch vụ, quy trình, Audit Log, Google Sheets' },
+  { key: 'user_access', label: 'Người dùng & Phân quyền', path: '/user-access', description: 'Tạo người dùng, vai trò và phân quyền màn hình Show/Hide' }
 ]
 
 export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>> = {
   admin: {
     dashboard: true,
     customers: true,
+    tax_reports: true,
+    cks_reconciliation: true,
     cases: true,
-    tasks: true,
-    kanban: true,
-    employees: true,
     finance: true,
+    other_debt: true,
     documents: true,
     reports: true,
     settings: true,
@@ -51,11 +66,11 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
   manager: {
     dashboard: true,
     customers: true,
+    tax_reports: true,
+    cks_reconciliation: true,
     cases: true,
-    tasks: true,
-    kanban: true,
-    employees: true,
     finance: true,
+    other_debt: true,
     documents: true,
     reports: true,
     settings: true,
@@ -64,11 +79,11 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
   staff: {
     dashboard: true,
     customers: true,
+    tax_reports: true,
+    cks_reconciliation: true,
     cases: true,
-    tasks: true,
-    kanban: true,
-    employees: false,
     finance: false,
+    other_debt: false,
     documents: true,
     reports: true,
     settings: false,
@@ -77,11 +92,11 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
   accountant: {
     dashboard: true,
     customers: true,
+    tax_reports: true,
+    cks_reconciliation: true,
     cases: true,
-    tasks: false,
-    kanban: false,
-    employees: false,
     finance: true,
+    other_debt: true,
     documents: true,
     reports: true,
     settings: false,

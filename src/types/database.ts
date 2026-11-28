@@ -175,9 +175,20 @@ export interface CaseFinancial {
 export interface ServiceCase {
   id: string
   case_code: string
-  customer_id: string
-  service_id: string
+  customer_id: string | null
+  service_id: string | null
   procedure_name: string
+  row_order: number
+  service_type_label: string | null
+  company_name_display: string | null
+  filing_status: string | null
+  quoted_price: number
+  intermediary_price: number
+  cost_amount: number
+  profit_amount: number
+  info_sender: string | null
+  payment_status: string | null
+  custom_fields: Record<string, string | null> | null
   received_date: string
   due_date: string | null
   completed_at: string | null
@@ -194,6 +205,41 @@ export interface ServiceCase {
   service?: Pick<ServiceItem, 'id' | 'code' | 'name' | 'category_id'> | null
   assigned_staff?: Pick<Profile, 'id' | 'full_name' | 'employee_code'> | null
   case_financials?: CaseFinancial | null
+}
+
+export type CaseColumnFieldType =
+  | 'type_select'
+  | 'filing_select'
+  | 'payment_select'
+  | 'select'
+  | 'currency'
+  | 'number'
+  | 'date'
+  | 'text'
+  | 'textarea'
+
+export interface CasePillOption {
+  id: string
+  label: string
+  bg_color: string
+  text_color: string
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface CaseColumnConfig {
+  id: string
+  column_key: string
+  label: string
+  field_type: CaseColumnFieldType
+  is_system: boolean
+  is_visible: boolean
+  sort_order: number
+  options: string[]
+  created_at: string
+  updated_at: string
 }
 
 export interface CaseStep {
@@ -274,7 +320,7 @@ export interface DocumentFolder {
 
 export interface CaseDocument {
   id: string
-  customer_id: string
+  customer_id: string | null
   case_id: string | null
   step_id: string | null
   folder_id: string | null
@@ -313,4 +359,113 @@ export interface AuditLog {
   reason: string | null
   created_at: string
   actor?: Pick<Profile, 'id' | 'full_name' | 'email'> | null
+}
+
+export type TaxReportFieldType =
+  | 'status_select'
+  | 'text'
+  | 'textarea'
+  | 'select'
+  | 'date'
+  | 'number'
+
+export interface TaxReportStatusOption {
+  id: string
+  label: string
+  bg_color: string
+  text_color: string
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface TaxReportColumn {
+  id: string
+  column_key: string
+  label: string
+  field_type: TaxReportFieldType
+  is_visible: boolean
+  sort_order: number
+  options: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface CustomerTaxTracking {
+  customer_id: string
+  values: Record<string, string | null> | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type CksColumnFieldType =
+  | 'service_select'
+  | 'status_select'
+  | 'select'
+  | 'currency'
+  | 'number'
+  | 'date'
+  | 'text'
+  | 'textarea'
+
+export interface CksPillOption {
+  id: string
+  label: string
+  bg_color: string
+  text_color: string
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface CksReconciliationColumn {
+  id: string
+  column_key: string
+  label: string
+  field_type: CksColumnFieldType
+  is_system: boolean
+  is_visible: boolean
+  sort_order: number
+  options: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface CksReconciliationRecord {
+  id: string
+  row_order: number
+  billing_month: string | null
+  service_name: string | null
+  status: string | null
+  amount: number
+  payment_date: string | null
+  notes: string | null
+  custom_fields: Record<string, string | null> | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface DvktDebtPeriod {
+  id: string
+  period_key: string
+  label: string
+  debt_year: number
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface DvktCustomerDebt {
+  id: string
+  customer_id: string
+  period_key: string
+  receivable_amount: number
+  paid_amount: number
+  created_at: string
+  updated_at: string
 }

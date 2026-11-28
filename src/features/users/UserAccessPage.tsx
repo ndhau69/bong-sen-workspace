@@ -138,7 +138,7 @@ export function UserAccessPage() {
     onSuccess: () => {
       toast.success('Đã tạo tài khoản User mới thành công')
       queryClient.invalidateQueries({ queryKey: ['admin-users-list'] })
-      queryClient.invalidateQueries({ queryKey: ['employees'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-options'] })
       setCreateForm({
         employee_code: '',
         full_name: '',
@@ -172,7 +172,7 @@ export function UserAccessPage() {
     onSuccess: async (updatedId) => {
       toast.success('Đã cập nhật thông tin User')
       queryClient.invalidateQueries({ queryKey: ['admin-users-list'] })
-      queryClient.invalidateQueries({ queryKey: ['employees'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-options'] })
       setEditingUser(null)
       if (updatedId === currentProfile?.id) {
         await refreshProfile()
@@ -318,7 +318,7 @@ export function UserAccessPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-slate-900">Tạo User &amp; Phân quyền Màn hình</h1>
+        <h1 className="text-xl font-bold text-slate-900">Người dùng &amp; Phân quyền</h1>
         <p className="text-xs text-slate-500 mt-0.5">
           Tạo tài khoản đăng nhập mới, cập nhật thông tin nhân sự, gán vai trò và cấu hình Show / Hide từng màn hình.
         </p>
@@ -461,13 +461,13 @@ export function UserAccessPage() {
             </Card>
 
             <Card className="xl:col-span-2">
-              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
-                <CardTitle className="text-sm">Danh sách tài khoản ({filteredUsers.length})</CardTitle>
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 px-3">
+                <CardTitle className="text-xs font-semibold">Danh sách tài khoản ({filteredUsers.length})</CardTitle>
                 <div className="relative w-full sm:w-64">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
                   <Input
                     placeholder="Tìm tên, tên đăng nhập, mã NV..."
-                    className="pl-9 h-8 text-xs"
+                    className="pl-8 h-7 text-xs"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -502,8 +502,10 @@ export function UserAccessPage() {
                             <td className="px-4 py-3">
                               <div className="font-semibold text-slate-900">{u.full_name}</div>
                               <div className="text-slate-500">{formatLoginDisplay(u.email)}</div>
-                              {u.department?.name && (
-                                <div className="text-[11px] text-slate-400">{u.department.name}</div>
+                              {(u.department?.name || u.job_title) && (
+                                <div className="text-[11px] text-slate-400">
+                                  {[u.department?.name, u.job_title].filter(Boolean).join(' • ')}
+                                </div>
                               )}
                             </td>
                             <td className="px-4 py-3">
@@ -882,7 +884,7 @@ export function UserAccessPage() {
           <DialogHeader>
             <DialogTitle>Đặt lại mật khẩu User</DialogTitle>
             <DialogDescription>
-              {resetTarget?.full_name} ({resetTarget?.email})
+              {resetTarget?.full_name} ({formatLoginDisplay(resetTarget?.email)})
             </DialogDescription>
           </DialogHeader>
           <form

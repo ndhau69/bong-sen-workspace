@@ -131,17 +131,18 @@ export function DocumentsPage() {
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedFile || !uploadForm.customer_id) return
+    if (!selectedFile) return
     setUploading(true)
     try {
       const safeName = `${Date.now()}_${selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-      const storagePath = `${uploadForm.customer_id}/${uploadForm.case_id || 'general'}/${safeName}`
+      const folderOwner = uploadForm.customer_id || 'shared'
+      const storagePath = `${folderOwner}/${uploadForm.case_id || 'general'}/${safeName}`
 
       const { error: upErr } = await supabase.storage.from('case-documents').upload(storagePath, selectedFile)
       if (upErr) throw upErr
 
       const { error: dbErr } = await supabase.from('documents').insert({
-        customer_id: uploadForm.customer_id,
+        customer_id: uploadForm.customer_id || null,
         case_id: uploadForm.case_id || null,
         folder_id: uploadForm.folder_id || null,
         file_name: selectedFile.name,
@@ -166,7 +167,9 @@ export function DocumentsPage() {
 
   const deleteDocMutation = useMutation({
     mutationFn: async (doc: DocExtended) => {
-      await supabase.storage.from('case-documents').remove([doc.storage_path])
+      if (!doc.storage_path.startsWith('/')) {
+        await supabase.storage.from('case-documents').remove([doc.storage_path])
+      }
       const { error } = await supabase.from('documents').delete().eq('id', doc.id)
       if (error) throw error
     },
@@ -178,6 +181,26 @@ export function DocumentsPage() {
   })
 
   const openPreview = async (doc: DocExtended, download = false) => {
+    if (doc.storage_path.startsWith('/')) {
+      const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+      const publicUrl = `${baseUrl}${doc.storage_path}`
+      if (download) {
+        const a = document.createElement('a')
+        a.href = publicUrl
+        a.download = doc.file_name
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        return
+      }
+      if (doc.mime_type?.startsWith('image/') || doc.mime_type === 'application/pdf') {
+        setPreviewDoc({ doc, url: publicUrl })
+      } else {
+        window.open(publicUrl, '_blank', 'noopener,noreferrer')
+      }
+      return
+    }
+
     const { data, error } = await supabase.storage
       .from('case-documents')
       .createSignedUrl(doc.storage_path, 120, download ? { download: doc.file_name } : undefined)
@@ -213,8 +236,8 @@ export function DocumentsPage() {
   }, [documents, search, customerFilter, folderFilter])
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Kho Tài liệu &amp; Chứng từ</h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -222,28 +245,28 @@ export function DocumentsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setFolderOpen(true)}>
+          <Button variant="outline" size="sm" onClick={() => setFolderOpen(true)}>
             <FolderPlus className="h-4 w-4" /> Tạo thư mục
           </Button>
-          <Button onClick={() => setUploadOpen(true)}>
+          <Button size="sm" onClick={() => setUploadOpen(true)}>
             <Upload className="h-4 w-4" /> Upload tài liệu
           </Button>
         </div>
       </div>
 
       <Card>
-        <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm tên file, khách hàng, mã hồ sơ..."
-              className="pl-9"
+              className="pl-8 h-7 text-xs"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <Select value={customerFilter} onValueChange={setCustomerFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[160px] max-w-[260px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Lọc theo khách hàng" />
             </SelectTrigger>
             <SelectContent>
@@ -256,7 +279,7 @@ export function DocumentsPage() {
             </SelectContent>
           </Select>
           <Select value={folderFilter} onValueChange={setFolderFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Thư mục" />
             </SelectTrigger>
             <SelectContent>
@@ -278,7 +301,7 @@ export function DocumentsPage() {
               key={f.id}
               type="button"
               onClick={() => setFolderFilter(folderFilter === f.id ? 'all' : f.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                 folderFilter === f.id
                   ? 'border-primary bg-blue-50 text-primary'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -292,18 +315,18 @@ export function DocumentsPage() {
       )}
 
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm">Danh sách tài liệu ({filtered.length})</CardTitle>
+        <CardHeader className="py-1.5 px-3">
+          <CardTitle className="text-xs font-semibold">Danh sách tài liệu ({filtered.length})</CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 border-y text-slate-500 uppercase">
               <tr>
-                <th className="px-4 py-3">Tài liệu</th>
-                <th className="px-4 py-3">Khách hàng / Hồ sơ</th>
-                <th className="px-4 py-3">Phạm vi quyền</th>
-                <th className="px-4 py-3">Người tải lên</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th className="px-4 py-1.5">Tài liệu</th>
+                <th className="px-4 py-1.5">Khách hàng / Hồ sơ</th>
+                <th className="px-4 py-1.5">Phạm vi quyền</th>
+                <th className="px-4 py-1.5">Người tải lên</th>
+                <th className="px-4 py-1.5 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -330,8 +353,12 @@ export function DocumentsPage() {
                       <div className="text-[11px] text-slate-400 pl-6">{formatFileSize(d.file_size)}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-slate-800">{d.customer?.company_name}</div>
-                      <div className="text-primary">{d.service_case?.case_code || 'Tài liệu chung KH'}</div>
+                      <div className="font-medium text-slate-800">
+                        {d.customer?.company_name || 'Tài liệu chung nội bộ'}
+                      </div>
+                      <div className="text-primary">
+                        {d.service_case?.case_code || (d.customer_id ? 'Tài liệu chung KH' : 'Mẫu / Checklist')}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant="outline">{d.access_scope}</Badge>
@@ -421,15 +448,18 @@ export function DocumentsPage() {
           </DialogHeader>
           <form onSubmit={handleUploadSubmit} className="space-y-3">
             <div className="space-y-1">
-              <Label>Khách hàng *</Label>
+              <Label>Khách hàng (tùy chọn)</Label>
               <Select
-                value={uploadForm.customer_id}
-                onValueChange={(v) => setUploadForm({ ...uploadForm, customer_id: v, case_id: '' })}
+                value={uploadForm.customer_id || '__GENERAL__'}
+                onValueChange={(v) =>
+                  setUploadForm({ ...uploadForm, customer_id: v === '__GENERAL__' ? '' : v, case_id: '' })
+                }
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Chọn khách hàng" />
+                  <SelectValue placeholder="Tài liệu chung nội bộ (không gắn KH)" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__GENERAL__">-- Tài liệu chung nội bộ --</SelectItem>
                   {customers.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.company_name}
@@ -488,7 +518,7 @@ export function DocumentsPage() {
               <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit" disabled={uploading || !selectedFile || !uploadForm.customer_id}>
+              <Button type="submit" disabled={uploading || !selectedFile}>
                 {uploading ? 'Đang tải lên...' : 'Upload'}
               </Button>
             </DialogFooter>

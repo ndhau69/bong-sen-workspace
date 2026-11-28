@@ -141,7 +141,7 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2">
       <div>
         <h1 className="text-xl font-bold text-slate-900">Báo cáo &amp; Thống kê (Xuất Excel)</h1>
         <p className="text-xs text-slate-500 mt-0.5">
@@ -151,11 +151,23 @@ export function ReportsPage() {
 
       {/* Bộ lọc */}
       <Card>
-        <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} title="Từ ngày" />
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} title="Đến ngày" />
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+          <Input
+            type="date"
+            className="h-7 w-full sm:w-auto text-xs"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            title="Từ ngày"
+          />
+          <Input
+            type="date"
+            className="h-7 w-full sm:w-auto text-xs"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            title="Đến ngày"
+          />
           <Select value={staffFilter} onValueChange={setStaffFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Nhân viên" />
             </SelectTrigger>
             <SelectContent>
@@ -168,7 +180,7 @@ export function ReportsPage() {
             </SelectContent>
           </Select>
           <Select value={serviceFilter} onValueChange={setServiceFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[135px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Dịch vụ" />
             </SelectTrigger>
             <SelectContent>
@@ -181,7 +193,7 @@ export function ReportsPage() {
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Trạng thái" />
             </SelectTrigger>
             <SelectContent>
@@ -208,8 +220,8 @@ export function ReportsPage() {
 
         <TabsContent value="summary">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="text-sm">Tổng hợp hồ sơ ({filteredCases.length})</CardTitle>
+            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-xs font-semibold">Tổng hợp hồ sơ ({filteredCases.length})</CardTitle>
               <Button
                 size="sm"
                 variant="outline"
@@ -263,8 +275,8 @@ export function ReportsPage() {
 
         <TabsContent value="progress">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="text-sm">Tiến độ xử lý từng hồ sơ</CardTitle>
+            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-xs font-semibold">Tiến độ xử lý từng hồ sơ</CardTitle>
               <Button
                 size="sm"
                 variant="outline"
@@ -319,8 +331,8 @@ export function ReportsPage() {
 
         <TabsContent value="overdue">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="text-sm text-red-700">Hồ sơ quá hạn ({overdueCases.length})</CardTitle>
+            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-xs font-semibold text-red-700">Hồ sơ quá hạn ({overdueCases.length})</CardTitle>
               <Button
                 size="sm"
                 variant="outline"
@@ -369,8 +381,8 @@ export function ReportsPage() {
 
         <TabsContent value="staff">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="text-sm">Hiệu suất nhân viên</CardTitle>
+            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-xs font-semibold">Hiệu suất nhân viên</CardTitle>
               <Button
                 size="sm"
                 variant="outline"
@@ -422,8 +434,8 @@ export function ReportsPage() {
         {canViewFinance && (
           <TabsContent value="finance">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-3">
-                <CardTitle className="text-sm">Doanh thu &amp; Công nợ</CardTitle>
+              <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+                <CardTitle className="text-xs font-semibold">Doanh thu &amp; Công nợ</CardTitle>
                 <Button
                   size="sm"
                   variant="outline"
@@ -478,8 +490,8 @@ export function ReportsPage() {
 
         <TabsContent value="customers">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="text-sm">Lịch sử tiếp nhận khách hàng ({customers.length})</CardTitle>
+            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-xs font-semibold">Lịch sử tiếp nhận khách hàng ({customers.length})</CardTitle>
               <Button
                 size="sm"
                 variant="outline"

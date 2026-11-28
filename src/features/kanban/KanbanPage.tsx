@@ -243,7 +243,7 @@ export function KanbanPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <div>
         <h1 className="text-xl font-bold text-slate-900">Bảng Kanban điều phối hồ sơ</h1>
         <p className="text-xs text-slate-500 mt-0.5">
@@ -253,9 +253,9 @@ export function KanbanPage() {
 
       {/* Bộ lọc */}
       <Card>
-        <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <Select value={staffFilter} onValueChange={setStaffFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[145px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Lọc theo nhân viên" />
             </SelectTrigger>
             <SelectContent>
@@ -269,7 +269,7 @@ export function KanbanPage() {
           </Select>
 
           <Select value={serviceFilter} onValueChange={setServiceFilter}>
-            <SelectTrigger>
+            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[135px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Lọc theo dịch vụ" />
             </SelectTrigger>
             <SelectContent>
@@ -284,12 +284,14 @@ export function KanbanPage() {
 
           <Input
             type="date"
+            className="h-7 w-full sm:w-auto text-xs"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
             title="Từ ngày tiếp nhận"
           />
           <Input
             type="date"
+            className="h-7 w-full sm:w-auto text-xs"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
             title="Đến ngày tiếp nhận"

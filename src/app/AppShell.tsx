@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
-  FolderKanban,
+  FileCheck2,
+  ReceiptText,
   Briefcase,
-  CheckSquare,
-  UserCog,
   Wallet,
+  HandCoins,
   Files,
   BarChart3,
   Settings,
@@ -17,7 +17,9 @@ import {
   X,
   LogOut,
   KeyRound,
-  WifiOff
+  WifiOff,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useScreenPermissions } from '@/features/users/useScreenPermissions'
@@ -46,13 +48,16 @@ interface NavItem {
   label: string
   icon: React.ComponentType<{ className?: string }>
   visible: boolean
+  children?: NavItem[]
 }
 
 export function AppShell() {
   const { profile, signOut } = useAuth()
   const { isScreenVisible } = useScreenPermissions()
   const navigate = useNavigate()
+  const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [settingsExpanded, setSettingsExpanded] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
   const [pwdDialogOpen, setPwdDialogOpen] = useState(false)
@@ -70,29 +75,49 @@ export function AppShell() {
     }
   }, [])
 
+  useEffect(() => {
+    if (location.pathname.startsWith('/user-access')) {
+      setSettingsExpanded(true)
+    }
+  }, [location.pathname])
+
+  const userAccessChild: NavItem = {
+    key: 'user_access',
+    to: '/user-access',
+    label: 'Người dùng & Phân quyền',
+    icon: ShieldCheck,
+    visible: profile?.role === 'admin' && isScreenVisible('user_access')
+  }
+
   const allNavItems: NavItem[] = [
     { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: isScreenVisible('dashboard') },
     { key: 'customers', to: '/customers', label: 'Khách hàng', icon: Users, visible: isScreenVisible('customers') },
+    { key: 'tax_reports', to: '/tax-reports', label: 'Báo cáo Thuế - BCTC', icon: FileCheck2, visible: isScreenVisible('tax_reports') },
     { key: 'cases', to: '/cases', label: 'Hồ sơ dịch vụ', icon: Briefcase, visible: isScreenVisible('cases') },
-    { key: 'tasks', to: '/tasks', label: 'Công việc', icon: CheckSquare, visible: isScreenVisible('tasks') },
-    { key: 'kanban', to: '/kanban', label: 'Kanban', icon: FolderKanban, visible: isScreenVisible('kanban') },
-    { key: 'employees', to: '/employees', label: 'Nhân viên', icon: UserCog, visible: isScreenVisible('employees') },
     {
       key: 'finance',
       to: '/finance',
-      label: 'Tài chính',
+      label: 'Công nợ DVKT',
       icon: Wallet,
       visible: Permissions.canViewFinance(profile?.role) && isScreenVisible('finance')
     },
+    {
+      key: 'other_debt',
+      to: '/other-debt',
+      label: 'Công nợ DV KHÁC',
+      icon: HandCoins,
+      visible: Permissions.canViewFinance(profile?.role) && isScreenVisible('other_debt')
+    },
+    { key: 'cks_reconciliation', to: '/cks-reconciliation', label: 'Đối soát CKS - HĐĐT', icon: ReceiptText, visible: isScreenVisible('cks_reconciliation') },
     { key: 'documents', to: '/documents', label: 'Tài liệu', icon: Files, visible: isScreenVisible('documents') },
     { key: 'reports', to: '/reports', label: 'Báo cáo', icon: BarChart3, visible: isScreenVisible('reports') },
-    { key: 'settings', to: '/settings', label: 'Cài đặt', icon: Settings, visible: isScreenVisible('settings') },
     {
-      key: 'user_access',
-      to: '/user-access',
-      label: 'User & Phân quyền',
-      icon: ShieldCheck,
-      visible: profile?.role === 'admin' && isScreenVisible('user_access')
+      key: 'settings',
+      to: '/settings',
+      label: 'Cấu hình hệ thống',
+      icon: Settings,
+      visible: isScreenVisible('settings') || userAccessChild.visible,
+      children: userAccessChild.visible ? [userAccessChild] : undefined
     }
   ]
   const navItems = allNavItems.filter((item) => item.visible)
@@ -137,6 +162,86 @@ export function AppShell() {
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
         {navItems.map((item) => {
           const Icon = item.icon
+          const hasChildren = Boolean(item.children && item.children.length > 0)
+          if (hasChildren) {
+            const isChildActive = item.children!.some((c) => location.pathname.startsWith(c.to))
+            return (
+              <div key={item.to} className="space-y-1">
+                <div className="flex items-center gap-1">
+                  {isScreenVisible(item.key) ? (
+                    <NavLink
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors min-w-0',
+                          isActive || isChildActive
+                            ? 'bg-blue-50/70 text-primary'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        )
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsExpanded((v) => !v)}
+                      className={cn(
+                        'flex-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors min-w-0',
+                        isChildActive
+                          ? 'bg-blue-50/70 text-primary'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSettingsExpanded((v) => !v)}
+                    className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    aria-label="Mở rộng menu con Cấu hình hệ thống"
+                  >
+                    {settingsExpanded ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                {settingsExpanded && (
+                  <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-1">
+                    {item.children!.map((child) => {
+                      const ChildIcon = child.icon
+                      return (
+                        <NavLink
+                          key={child.to}
+                          to={child.to}
+                          onClick={() => setMobileOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                              isActive
+                                ? 'bg-blue-50 text-primary'
+                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            )
+                          }
+                        >
+                          <ChildIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{child.label}</span>
+                        </NavLink>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          }
+
           return (
             <NavLink
               key={item.to}
@@ -271,8 +376,8 @@ export function AppShell() {
           {[
             { key: 'dashboard' as ScreenKey, to: '/', label: 'Tổng quan', icon: LayoutDashboard },
             { key: 'customers' as ScreenKey, to: '/customers', label: 'Khách hàng', icon: Users },
-            { key: 'cases' as ScreenKey, to: '/cases', label: 'Hồ sơ', icon: Briefcase },
-            { key: 'kanban' as ScreenKey, to: '/kanban', label: 'Kanban', icon: FolderKanban }
+            { key: 'tax_reports' as ScreenKey, to: '/tax-reports', label: 'BCT - BCTC', icon: FileCheck2 },
+            { key: 'cases' as ScreenKey, to: '/cases', label: 'Hồ sơ', icon: Briefcase }
           ]
             .filter((item) => isScreenVisible(item.key))
             .map((item) => {

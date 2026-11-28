@@ -1,12 +1,6 @@
 import type { AppRole } from '@/types/database'
 
 export const Permissions = {
-  canManageEmployees(role?: AppRole | null): boolean {
-    return role === 'admin'
-  },
-  canViewEmployees(role?: AppRole | null): boolean {
-    return role === 'admin' || role === 'manager'
-  },
   canManageCatalog(role?: AppRole | null): boolean {
     return role === 'admin'
   },
