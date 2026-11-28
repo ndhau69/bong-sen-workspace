@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as XLSX from 'xlsx'
-import { Download } from 'lucide-react'
+import { Download, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import {
   BUSINESS_TYPE_LABELS,
   KANBAN_COLUMNS,
@@ -24,10 +25,12 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { toast } from 'sonner'
 import type { CaseStep, Customer, Profile, ServiceCase, ServiceItem } from '@/types/database'
 
 export function ReportsPage() {
   const { profile } = useAuth()
+  const queryClient = useQueryClient()
   const canViewFinance = Permissions.canViewFinance(profile?.role)
 
   const [fromDate, setFromDate] = useState('')
@@ -35,6 +38,8 @@ export function ReportsPage() {
   const [staffFilter, setStaffFilter] = useState('all')
   const [serviceFilter, setServiceFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [deleteCaseTarget, setDeleteCaseTarget] = useState<ServiceCase | null>(null)
+  const [deleteCustomerTarget, setDeleteCustomerTarget] = useState<Customer | null>(null)
 
   const { data: staffList = [] } = useQuery({
     queryKey: ['staff-options'],
@@ -139,6 +144,42 @@ export function ReportsPage() {
     XLSX.utils.book_append_sheet(wb, ws, 'BaoCao')
     XLSX.writeFile(wb, `${filename}_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
+
+  const deleteCaseMutation = useMutation({
+    mutationFn: async (c: ServiceCase) => {
+      const { error } = await supabase.from('service_cases').delete().eq('id', c.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa hồ sơ')
+      queryClient.invalidateQueries({ queryKey: ['report-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['other-debt-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-cases'] })
+      setDeleteCaseTarget(null)
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteCustomerMutation = useMutation({
+    mutationFn: async (c: Customer) => {
+      const { error } = await supabase
+        .from('customers')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', c.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã lưu trữ (xóa mềm) khách hàng')
+      queryClient.invalidateQueries({ queryKey: ['report-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['debt-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-customers-count'] })
+      setDeleteCustomerTarget(null)
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
 
   return (
     <div className="space-y-2">
@@ -254,17 +295,29 @@ export function ReportsPage() {
                     <th className="px-4 py-2.5">Phụ trách</th>
                     <th className="px-4 py-2.5">Ngày nhận</th>
                     <th className="px-4 py-2.5">Trạng thái</th>
+                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredCases.map((c) => (
                     <tr key={c.id}>
                       <td className="px-4 py-2.5 font-semibold text-primary">{c.case_code}</td>
-                      <td className="px-4 py-2.5">{c.customer?.company_name}</td>
-                      <td className="px-4 py-2.5">{c.service?.name}</td>
+                      <td className="px-4 py-2.5">{c.customer?.company_name || c.company_name_display}</td>
+                      <td className="px-4 py-2.5">{c.service?.name || c.service_type_label || '—'}</td>
                       <td className="px-4 py-2.5">{c.assigned_staff?.full_name || '—'}</td>
                       <td className="px-4 py-2.5">{formatDate(c.received_date)}</td>
                       <td className="px-4 py-2.5">{KANBAN_STATUS_MAP[c.kanban_status].label}</td>
+                      <td className="px-2 py-2 text-center">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          title="Xóa hồ sơ"
+                          onClick={() => setDeleteCaseTarget(c)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -306,6 +359,7 @@ export function ReportsPage() {
                     <th className="px-4 py-2.5">Thủ tục</th>
                     <th className="px-4 py-2.5">Số bước xong</th>
                     <th className="px-4 py-2.5">Tiến độ</th>
+                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -320,6 +374,17 @@ export function ReportsPage() {
                           {pr.done}/{pr.total}
                         </td>
                         <td className="px-4 py-2.5 font-semibold">{pct}%</td>
+                        <td className="px-2 py-2 text-center">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6"
+                            title="Xóa hồ sơ"
+                            onClick={() => setDeleteCaseTarget(c)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                          </Button>
+                        </td>
                       </tr>
                     )
                   })}
@@ -361,16 +426,28 @@ export function ReportsPage() {
                     <th className="px-4 py-2.5">Phụ trách</th>
                     <th className="px-4 py-2.5">Deadline</th>
                     <th className="px-4 py-2.5">Trạng thái</th>
+                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {overdueCases.map((c) => (
                     <tr key={c.id}>
                       <td className="px-4 py-2.5 font-semibold text-red-600">{c.case_code}</td>
-                      <td className="px-4 py-2.5">{c.customer?.company_name}</td>
+                      <td className="px-4 py-2.5">{c.customer?.company_name || c.company_name_display}</td>
                       <td className="px-4 py-2.5">{c.assigned_staff?.full_name || '—'}</td>
                       <td className="px-4 py-2.5 text-red-600 font-semibold">{formatDate(c.due_date)}</td>
                       <td className="px-4 py-2.5">{KANBAN_STATUS_MAP[c.kanban_status].label}</td>
+                      <td className="px-2 py-2 text-center">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          title="Xóa hồ sơ"
+                          onClick={() => setDeleteCaseTarget(c)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -465,19 +542,31 @@ export function ReportsPage() {
                       <th className="px-4 py-2.5 text-right">Hợp đồng</th>
                       <th className="px-4 py-2.5 text-right">Đã thu</th>
                       <th className="px-4 py-2.5 text-right">Công nợ</th>
+                      <th className="px-2 py-2.5 text-center w-12">Xóa</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredCases.map((c) => (
                       <tr key={c.id}>
                         <td className="px-4 py-2.5 font-semibold text-primary">{c.case_code}</td>
-                        <td className="px-4 py-2.5">{c.customer?.company_name}</td>
+                        <td className="px-4 py-2.5">{c.customer?.company_name || c.company_name_display}</td>
                         <td className="px-4 py-2.5 text-right">{formatCurrency(c.case_financials?.contract_value)}</td>
                         <td className="px-4 py-2.5 text-right text-emerald-700">
                           {formatCurrency(c.case_financials?.paid_amount)}
                         </td>
                         <td className="px-4 py-2.5 text-right text-amber-600 font-semibold">
                           {formatCurrency(c.case_financials?.remaining_debt)}
+                        </td>
+                        <td className="px-2 py-2 text-center">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6"
+                            title="Xóa hồ sơ"
+                            onClick={() => setDeleteCaseTarget(c)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -522,6 +611,7 @@ export function ReportsPage() {
                     <th className="px-4 py-2.5">Loại hình</th>
                     <th className="px-4 py-2.5">Phụ trách</th>
                     <th className="px-4 py-2.5">Ngày tạo</th>
+                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -533,6 +623,17 @@ export function ReportsPage() {
                       <td className="px-4 py-2.5">{BUSINESS_TYPE_LABELS[c.business_type]}</td>
                       <td className="px-4 py-2.5">{c.assigned_staff?.full_name || '—'}</td>
                       <td className="px-4 py-2.5">{formatDate(c.created_at)}</td>
+                      <td className="px-2 py-2 text-center">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          title="Xóa khách hàng"
+                          onClick={() => setDeleteCustomerTarget(c)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -541,6 +642,26 @@ export function ReportsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={Boolean(deleteCaseTarget)}
+        onOpenChange={(o) => !o && setDeleteCaseTarget(null)}
+        title="Xác nhận xóa hồ sơ"
+        description={`Bạn có chắc muốn xóa hồ sơ "${deleteCaseTarget?.company_name_display || deleteCaseTarget?.case_code}"?`}
+        confirmText="Xóa hồ sơ"
+        loading={deleteCaseMutation.isPending}
+        onConfirm={() => deleteCaseTarget && deleteCaseMutation.mutate(deleteCaseTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteCustomerTarget)}
+        onOpenChange={(o) => !o && setDeleteCustomerTarget(null)}
+        title="Xác nhận xóa khách hàng"
+        description={`Bạn có chắc muốn lưu trữ khách hàng "${deleteCustomerTarget?.company_name}"?`}
+        confirmText="Xóa khách hàng"
+        loading={deleteCustomerMutation.isPending}
+        onConfirm={() => deleteCustomerTarget && deleteCustomerMutation.mutate(deleteCustomerTarget)}
+      />
     </div>
   )
 }

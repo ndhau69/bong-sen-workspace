@@ -20,6 +20,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
 import { formatCurrency, formatDate } from '@/lib/formatters'
+import { calculateCaseProfit } from './caseCalculations'
 import { CaseColumnsDialog } from './CaseColumnsDialog'
 import { CasePillManagerDialog } from './CasePillManagerDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -283,7 +284,6 @@ export function CasesPage() {
   const queryClient = useQueryClient()
 
   const canCreate = Permissions.canCreateCaseOrCustomer(profile?.role)
-  const isAdmin = profile?.role === 'admin'
 
   const now = new Date()
   const currentYearStr = String(now.getFullYear())
@@ -538,7 +538,7 @@ export function CasesPage() {
           const inter =
             columnKey === 'intermediary_price' ? Number(value) || 0 : Number(record.intermediary_price) || 0
           const cost = columnKey === 'cost_amount' ? Number(value) || 0 : Number(record.cost_amount) || 0
-          updates.profit_amount = quoted - inter - cost
+          updates.profit_amount = calculateCaseProfit(quoted, inter, cost)
         }
 
         if (columnKey === 'service_type_label' || columnKey === 'company_name_display') {
@@ -576,7 +576,7 @@ export function CasesPage() {
       const quoted = Number(form.quoted_price) || 0
       const inter = Number(form.intermediary_price) || 0
       const cost = Number(form.cost_amount) || 0
-      const profit = quoted - inter - cost
+      const profit = calculateCaseProfit(quoted, inter, cost)
 
       const cleanedCustom: Record<string, string> = {}
       for (const [k, v] of Object.entries(form.custom_fields)) {
@@ -642,6 +642,8 @@ export function CasesPage() {
     onSuccess: () => {
       toast.success('Đã xóa hồ sơ')
       queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['other-debt-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-cases'] })
       setDeleteTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
@@ -669,10 +671,11 @@ export function CasesPage() {
     toast.success(`Đã xuất ${rows.length} hồ sơ ra Excel`)
   }
 
-  const formProfitPreview =
-    (Number(form.quoted_price) || 0) -
-    (Number(form.intermediary_price) || 0) -
-    (Number(form.cost_amount) || 0)
+  const formProfitPreview = calculateCaseProfit(
+    form.quoted_price,
+    form.intermediary_price,
+    form.cost_amount
+  )
 
   return (
     <div className="space-y-2">
@@ -975,17 +978,15 @@ export function CasesPage() {
                         >
                           <Eye className="h-3 w-3 text-slate-600" />
                         </Button>
-                        {isAdmin && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-5 w-5"
-                            title="Xóa hồ sơ"
-                            onClick={() => setDeleteTarget(c)}
-                          >
-                            <Trash2 className="h-3 w-3 text-red-500" />
-                          </Button>
-                        )}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-5 w-5"
+                          title="Xóa hồ sơ"
+                          onClick={() => setDeleteTarget(c)}
+                        >
+                          <Trash2 className="h-3 w-3 text-red-500" />
+                        </Button>
                       </div>
                     </td>
                     {visibleColumns.map((col) => {

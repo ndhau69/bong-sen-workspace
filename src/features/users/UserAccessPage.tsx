@@ -9,12 +9,14 @@ import {
   Search,
   SlidersHorizontal,
   RotateCcw,
-  Pencil
+  Pencil,
+  Trash2
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { ROLE_LABELS, ROLE_SHORT_LABELS, formatLoginDisplay, normalizeLoginIdentifier } from '@/lib/formatters'
 import { APP_SCREENS, DEFAULT_ROLE_VISIBILITY, type ScreenKey } from './screenConfig'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
@@ -63,6 +65,7 @@ export function UserAccessPage() {
   const [selectedUserId, setSelectedUserId] = useState<string>('')
   const [editingUser, setEditingUser] = useState<Profile | null>(null)
   const [resetTarget, setResetTarget] = useState<Profile | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null)
   const [newPassword, setNewPassword] = useState('')
 
   const [createForm, setCreateForm] = useState({
@@ -194,6 +197,26 @@ export function UserAccessPage() {
       toast.success('Đã đặt lại mật khẩu thành công')
       setResetTarget(null)
       setNewPassword('')
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteUserMutation = useMutation({
+    mutationFn: async (user: Profile) => {
+      const { data, error } = await supabase.functions.invoke('manage-employee', {
+        body: { action: 'delete', user_id: user.id }
+      })
+      if (error) throw new Error(error.message || 'Không thể xóa tài khoản User')
+      if (data?.error) throw new Error(data.error)
+      return user
+    },
+    onSuccess: (user) => {
+      toast.success(`Đã xóa tài khoản "${user.full_name}"`)
+      if (selectedUserId === user.id) setSelectedUserId('')
+      queryClient.invalidateQueries({ queryKey: ['admin-users-list'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-options'] })
+      queryClient.invalidateQueries({ queryKey: ['cases-staff-options'] })
+      setDeleteTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -564,6 +587,15 @@ export function UserAccessPage() {
                                 >
                                   <KeyRound className="h-4 w-4 text-slate-600" />
                                 </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  disabled={isSelf}
+                                  title={isSelf ? 'Không thể tự xóa tài khoản đang đăng nhập' : 'Xóa tài khoản User'}
+                                  onClick={() => setDeleteTarget(u)}
+                                >
+                                  <Trash2 className="h-4 w-4 text-red-500" />
+                                </Button>
                               </div>
                             </td>
                           </tr>
@@ -915,6 +947,16 @@ export function UserAccessPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Xác nhận xóa tài khoản User"
+        description={`Bạn có chắc muốn xóa vĩnh viễn tài khoản "${deleteTarget?.full_name}" (${formatLoginDisplay(deleteTarget?.email)})? Dữ liệu khách hàng và hồ sơ do user này tạo vẫn được giữ nguyên.`}
+        confirmText="Xóa User"
+        loading={deleteUserMutation.isPending}
+        onConfirm={() => deleteTarget && deleteUserMutation.mutate(deleteTarget)}
+      />
     </div>
   )
 }

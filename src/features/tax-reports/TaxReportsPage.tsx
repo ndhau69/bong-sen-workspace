@@ -11,13 +11,15 @@ import {
   FileCheck2,
   Pencil,
   Search,
-  Tag
+  Tag,
+  Trash2
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { sortBySheetNo } from '@/features/customers/customerColumns'
 import { TaxColumnsDialog } from './TaxColumnsDialog'
 import { TaxStatusManagerDialog } from './TaxStatusManagerDialog'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -99,6 +101,7 @@ export function TaxReportsPage() {
 
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null)
 
   // Tự động lấy danh sách KH đang hoạt động từ Menu Khách hàng
   const { data: activeCustomers = [], isLoading: loadingCustomers } = useQuery({
@@ -302,6 +305,23 @@ export function TaxReportsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer-tax-tracking'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteTrackingMutation = useMutation({
+    mutationFn: async (customer: Customer) => {
+      const { error } = await supabase
+        .from('customer_tax_tracking')
+        .delete()
+        .eq('customer_id', customer.id)
+      if (error) throw error
+      return customer
+    },
+    onSuccess: (customer) => {
+      toast.success(`Đã xóa dữ liệu tracking thuế của "${customer.company_name}"`)
+      queryClient.invalidateQueries({ queryKey: ['customer-tax-tracking'] })
+      setDeleteTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -571,13 +591,16 @@ export function TaxReportsPage() {
                     </div>
                   </th>
                 ))}
+                <th className="px-2 py-1.5 text-center whitespace-nowrap font-semibold border-l border-slate-200">
+                  Thao tác
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-[9px] leading-tight">
               {loadingCustomers ? (
                 <tr>
                   <td
-                    colSpan={6 + visibleColumns.length}
+                    colSpan={7 + visibleColumns.length}
                     className="px-4 py-8 text-center text-xs text-slate-400"
                   >
                     Đang tải danh sách khách hàng đang hoạt động...
@@ -586,7 +609,7 @@ export function TaxReportsPage() {
               ) : paginated.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6 + visibleColumns.length}
+                    colSpan={7 + visibleColumns.length}
                     className="px-4 py-8 text-center text-xs text-slate-400"
                   >
                     Không có doanh nghiệp nào phù hợp điều kiện lọc
@@ -756,6 +779,17 @@ export function TaxReportsPage() {
                           </td>
                         )
                       })}
+                      <td className="px-1.5 py-0.5 text-center border-l border-slate-100 whitespace-nowrap">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-5 w-5"
+                          title="Xóa dữ liệu tracking BCT/BCTC"
+                          onClick={() => setDeleteTarget(c)}
+                        >
+                          <Trash2 className="h-3 w-3 text-red-500" />
+                        </Button>
+                      </td>
                     </tr>
                   )
                 })
@@ -801,6 +835,15 @@ export function TaxReportsPage() {
         onOpenChange={setStatusDialogOpen}
         statusOptions={statusOptions}
         statusColumns={statusColumns}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Xác nhận xóa dữ liệu BCT - BCTC"
+        description={`Bạn có chắc muốn xóa dữ liệu theo dõi BCT - BCTC của "${deleteTarget?.company_name}"? Thông tin doanh nghiệp trong menu Khách hàng vẫn được giữ nguyên.`}
+        confirmText="Xóa dữ liệu"
+        loading={deleteTrackingMutation.isPending}
+        onConfirm={() => deleteTarget && deleteTrackingMutation.mutate(deleteTarget)}
       />
     </div>
   )

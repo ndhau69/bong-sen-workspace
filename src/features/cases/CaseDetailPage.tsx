@@ -12,7 +12,8 @@ import {
   Eye,
   Plus,
   MessageSquare,
-  Send
+  Send,
+  Trash2
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -26,6 +27,7 @@ import {
   formatFileSize
 } from '@/lib/formatters'
 import { PriorityBadge } from '@/components/common/StatusBadge'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -85,6 +87,11 @@ export function CaseDetailPage() {
   const [uploading, setUploading] = useState(false)
   const [docScope, setDocScope] = useState<DocumentAccessScope>('case_team')
   const [commentText, setCommentText] = useState('')
+  const [deleteCaseOpen, setDeleteCaseOpen] = useState(false)
+  const [deleteCommentTarget, setDeleteCommentTarget] = useState<CaseComment | null>(null)
+  const [deleteDocTarget, setDeleteDocTarget] = useState<CaseDocument | null>(null)
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState<CasePayment | null>(null)
+  const [deleteExpenseTarget, setDeleteExpenseTarget] = useState<CaseExpense | null>(null)
 
   const [paymentForm, setPaymentForm] = useState({
     payment_type: 'installment' as PaymentType,
@@ -325,6 +332,79 @@ export function CaseDetailPage() {
     onError: (e: Error) => toast.error(e.message)
   })
 
+  const deleteCaseMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('service_cases').delete().eq('id', id!)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa hồ sơ')
+      queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['other-debt-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-cases'] })
+      navigate('/cases')
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteCommentMutation = useMutation({
+    mutationFn: async (cm: CaseComment) => {
+      const { error } = await supabase.from('case_comments').delete().eq('id', cm.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa bình luận')
+      queryClient.invalidateQueries({ queryKey: ['case-comments', id] })
+      setDeleteCommentTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteDocMutation = useMutation({
+    mutationFn: async (doc: CaseDocument) => {
+      if (!doc.storage_path.startsWith('/')) {
+        await supabase.storage.from('case-documents').remove([doc.storage_path])
+      }
+      const { error } = await supabase.from('documents').delete().eq('id', doc.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa tài liệu')
+      queryClient.invalidateQueries({ queryKey: ['case-documents', id] })
+      queryClient.invalidateQueries({ queryKey: ['all-documents'] })
+      setDeleteDocTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deletePaymentMutation = useMutation({
+    mutationFn: async (payment: CasePayment) => {
+      const { error } = await supabase.from('case_payments').delete().eq('id', payment.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa khoản thu')
+      queryClient.invalidateQueries({ queryKey: ['case-payments', id] })
+      queryClient.invalidateQueries({ queryKey: ['service-case', id] })
+      setDeletePaymentTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteExpenseMutation = useMutation({
+    mutationFn: async (expense: CaseExpense) => {
+      const { error } = await supabase.from('case_expenses').delete().eq('id', expense.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa chi phí phát sinh')
+      queryClient.invalidateQueries({ queryKey: ['case-expenses', id] })
+      queryClient.invalidateQueries({ queryKey: ['service-case', id] })
+      setDeleteExpenseTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file || !serviceCase) return
@@ -470,6 +550,16 @@ export function CaseDetailPage() {
               </SelectContent>
             </Select>
           )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+            onClick={() => setDeleteCaseOpen(true)}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Xóa hồ sơ
+          </Button>
         </div>
       </div>
 
@@ -697,11 +787,21 @@ export function CaseDetailPage() {
                     ) : (
                       comments.map((cm) => (
                         <div key={cm.id} className="rounded-lg bg-slate-50 p-3 space-y-1">
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-[11px] gap-2">
                             <span className="font-semibold text-slate-900">
                               {cm.author?.full_name || 'Nhân viên'}
                             </span>
-                            <span className="text-slate-400">{formatDateTime(cm.created_at)}</span>
+                            <div className="flex items-center gap-1">
+                              <span className="text-slate-400">{formatDateTime(cm.created_at)}</span>
+                              <button
+                                type="button"
+                                title="Xóa bình luận"
+                                onClick={() => setDeleteCommentTarget(cm)}
+                                className="text-slate-400 hover:text-red-600 p-0.5 rounded"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
                           </div>
                           <p className="text-xs text-slate-700 whitespace-pre-wrap">{cm.content}</p>
                         </div>
@@ -780,6 +880,15 @@ export function CaseDetailPage() {
                           <Button size="sm" variant="ghost" onClick={() => handleOpenSignedUrl(d, true)}>
                             <Download className="h-3.5 w-3.5" /> Tải
                           </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            title="Xóa tài liệu"
+                            onClick={() => setDeleteDocTarget(d)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                          </Button>
                         </td>
                       </tr>
                     ))
@@ -844,12 +953,13 @@ export function CaseDetailPage() {
                         <th className="px-4 py-2">Ngày</th>
                         <th className="px-4 py-2">Loại / Hình thức</th>
                         <th className="px-4 py-2 text-right">Số tiền</th>
+                        <th className="px-2 py-2 text-center w-10">Xóa</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {payments.length === 0 ? (
                         <tr>
-                          <td colSpan={3} className="px-4 py-5 text-center text-slate-400">
+                          <td colSpan={4} className="px-4 py-5 text-center text-slate-400">
                             Chưa có giao dịch thu tiền
                           </td>
                         </tr>
@@ -865,6 +975,17 @@ export function CaseDetailPage() {
                             </td>
                             <td className="px-4 py-2 text-right font-semibold text-emerald-700">
                               {formatCurrency(p.amount)}
+                            </td>
+                            <td className="px-2 py-2 text-center">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-6 w-6"
+                                title="Xóa khoản thu"
+                                onClick={() => setDeletePaymentTarget(p)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                              </Button>
                             </td>
                           </tr>
                         ))
@@ -890,12 +1011,13 @@ export function CaseDetailPage() {
                         <th className="px-4 py-2">Ngày</th>
                         <th className="px-4 py-2">Nội dung</th>
                         <th className="px-4 py-2 text-right">Số tiền</th>
+                        <th className="px-2 py-2 text-center w-10">Xóa</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {expenses.length === 0 ? (
                         <tr>
-                          <td colSpan={3} className="px-4 py-5 text-center text-slate-400">
+                          <td colSpan={4} className="px-4 py-5 text-center text-slate-400">
                             Chưa ghi nhận chi phí phát sinh
                           </td>
                         </tr>
@@ -906,6 +1028,17 @@ export function CaseDetailPage() {
                             <td className="px-4 py-2 font-medium">{ex.title}</td>
                             <td className="px-4 py-2 text-right font-semibold text-slate-800">
                               {formatCurrency(ex.amount)}
+                            </td>
+                            <td className="px-2 py-2 text-center">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-6 w-6"
+                                title="Xóa chi phí"
+                                onClick={() => setDeleteExpenseTarget(ex)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                              </Button>
                             </td>
                           </tr>
                         ))
@@ -1083,6 +1216,56 @@ export function CaseDetailPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={deleteCaseOpen}
+        onOpenChange={setDeleteCaseOpen}
+        title="Xác nhận xóa hồ sơ"
+        description={`Bạn có chắc muốn xóa hồ sơ "${serviceCase.company_name_display || serviceCase.case_code}"?`}
+        confirmText="Xóa hồ sơ"
+        loading={deleteCaseMutation.isPending}
+        onConfirm={() => deleteCaseMutation.mutate()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteCommentTarget)}
+        onOpenChange={(o) => !o && setDeleteCommentTarget(null)}
+        title="Xác nhận xóa bình luận"
+        description="Bạn có chắc muốn xóa trao đổi nội bộ này?"
+        confirmText="Xóa"
+        loading={deleteCommentMutation.isPending}
+        onConfirm={() => deleteCommentTarget && deleteCommentMutation.mutate(deleteCommentTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteDocTarget)}
+        onOpenChange={(o) => !o && setDeleteDocTarget(null)}
+        title="Xác nhận xóa tài liệu"
+        description={`Bạn có chắc muốn xóa tài liệu "${deleteDocTarget?.file_name}"?`}
+        confirmText="Xóa tài liệu"
+        loading={deleteDocMutation.isPending}
+        onConfirm={() => deleteDocTarget && deleteDocMutation.mutate(deleteDocTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletePaymentTarget)}
+        onOpenChange={(o) => !o && setDeletePaymentTarget(null)}
+        title="Xác nhận xóa khoản thu"
+        description={`Bạn có chắc muốn xóa khoản thu ${formatCurrency(deletePaymentTarget?.amount)} ngày ${formatDate(deletePaymentTarget?.payment_date)}?`}
+        confirmText="Xóa khoản thu"
+        loading={deletePaymentMutation.isPending}
+        onConfirm={() => deletePaymentTarget && deletePaymentMutation.mutate(deletePaymentTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteExpenseTarget)}
+        onOpenChange={(o) => !o && setDeleteExpenseTarget(null)}
+        title="Xác nhận xóa chi phí"
+        description={`Bạn có chắc muốn xóa chi phí "${deleteExpenseTarget?.title}" (${formatCurrency(deleteExpenseTarget?.amount)})?`}
+        confirmText="Xóa chi phí"
+        loading={deleteExpenseMutation.isPending}
+        onConfirm={() => deleteExpenseTarget && deleteExpenseMutation.mutate(deleteExpenseTarget)}
+      />
     </div>
   )
 }

@@ -124,7 +124,6 @@ export function CustomersPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canCreate = Permissions.canCreateCaseOrCustomer(profile?.role)
-  const isAdmin = profile?.role === 'admin'
   const isAdminOrManager = profile?.role === 'admin' || profile?.role === 'manager'
 
   const [search, setSearch] = useState('')
@@ -375,6 +374,10 @@ export function CustomersPage() {
     onSuccess: () => {
       toast.success('Đã lưu trữ (xóa mềm) khách hàng')
       queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['debt-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['report-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-customers-count'] })
       setDeleteTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
@@ -960,17 +963,15 @@ export function CustomersPage() {
                             <Pencil className="h-3 w-3 text-slate-600" />
                           </Button>
                         )}
-                        {isAdmin && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-5 w-5"
-                            title="Xóa khách hàng"
-                            onClick={() => setDeleteTarget(c)}
-                          >
-                            <Trash2 className="h-3 w-3 text-red-500" />
-                          </Button>
-                        )}
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-5 w-5"
+                          title="Xóa khách hàng"
+                          onClick={() => setDeleteTarget(c)}
+                        >
+                          <Trash2 className="h-3 w-3 text-red-500" />
+                        </Button>
                       </div>
                     </td>
                   </tr>

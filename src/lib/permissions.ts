@@ -26,6 +26,6 @@ export const Permissions = {
     return role === 'admin' || role === 'manager'
   },
   canDeleteCompletedCase(): boolean {
-    return false
+    return true
   }
 }

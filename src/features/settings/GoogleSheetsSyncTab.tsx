@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, FileSpreadsheet, CheckCircle2, AlertCircle } from 'lucide-react'
+import { RefreshCw, FileSpreadsheet, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatDateTime } from '@/lib/formatters'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +22,7 @@ interface SyncLogRow {
 
 export function GoogleSheetsSyncTab() {
   const queryClient = useQueryClient()
+  const [deleteLogTarget, setDeleteLogTarget] = useState<SyncLogRow | null>(null)
 
   const { data: logs = [] } = useQuery({
     queryKey: ['integration-sync-logs'],
@@ -44,6 +47,19 @@ export function GoogleSheetsSyncTab() {
     onSuccess: (data) => {
       toast.success(`Đã đồng bộ ${data?.customers || 0} khách hàng & ${data?.cases || 0} hồ sơ sang Google Sheets`)
       queryClient.invalidateQueries({ queryKey: ['integration-sync-logs'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteLogMutation = useMutation({
+    mutationFn: async (logId: string) => {
+      const { error } = await supabase.from('integration_sync_logs').delete().eq('id', logId)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa lịch sử đồng bộ')
+      queryClient.invalidateQueries({ queryKey: ['integration-sync-logs'] })
+      setDeleteLogTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -101,12 +117,13 @@ export function GoogleSheetsSyncTab() {
                 <th className="px-4 py-2.5">Trạng thái</th>
                 <th className="px-4 py-2.5 text-center">Khách hàng</th>
                 <th className="px-4 py-2.5 text-center">Hồ sơ</th>
+                <th className="px-2 py-2.5 text-center w-12">Xóa</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
                     Chưa có lịch sử đồng bộ nào
                   </td>
                 </tr>
@@ -128,6 +145,17 @@ export function GoogleSheetsSyncTab() {
                     </td>
                     <td className="px-4 py-2.5 text-center">{log.customers_count}</td>
                     <td className="px-4 py-2.5 text-center">{log.cases_count}</td>
+                    <td className="px-2 py-2 text-center">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6"
+                        title="Xóa lịch sử đồng bộ"
+                        onClick={() => setDeleteLogTarget(log)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                      </Button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -135,6 +163,16 @@ export function GoogleSheetsSyncTab() {
           </table>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(deleteLogTarget)}
+        onOpenChange={(o) => !o && setDeleteLogTarget(null)}
+        title="Xác nhận xóa lịch sử đồng bộ"
+        description={`Bạn có chắc muốn xóa bản ghi đồng bộ lúc ${formatDateTime(deleteLogTarget?.created_at)}?`}
+        confirmText="Xóa"
+        loading={deleteLogMutation.isPending}
+        onConfirm={() => deleteLogTarget && deleteLogMutation.mutate(deleteLogTarget.id)}
+      />
     </div>
   )
 }

@@ -10,10 +10,12 @@ import {
   Eye,
   HandCoins,
   Search,
+  Trash2,
   Wallet
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, formatDate } from '@/lib/formatters'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -46,6 +48,7 @@ export function OtherServiceDebtPage() {
   const [yearFilter, setYearFilter] = useState('all')
   const [debtFilter, setDebtFilter] = useState<'all' | 'unpaid' | 'paid' | 'has_tg'>('all')
   const [expandedSender, setExpandedSender] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ServiceCase | null>(null)
 
   const { data: cases = [], isLoading } = useQuery({
     queryKey: ['other-debt-cases'],
@@ -83,6 +86,21 @@ export function OtherServiceDebtPage() {
       toast.success('Đã cập nhật TTTT')
       queryClient.invalidateQueries({ queryKey: ['other-debt-cases'] })
       queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteCaseMutation = useMutation({
+    mutationFn: async (c: ServiceCase) => {
+      const { error } = await supabase.from('service_cases').delete().eq('id', c.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa hồ sơ khỏi công nợ & hệ thống')
+      queryClient.invalidateQueries({ queryKey: ['other-debt-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-cases'] })
+      setDeleteTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -400,18 +418,32 @@ export function OtherServiceDebtPage() {
                                     return (
                                       <tr key={c.id} className="hover:bg-slate-50">
                                         <td className="px-2 py-0.5 whitespace-nowrap">
-                                          <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-5 w-5"
-                                            title="Mở chi tiết hồ sơ"
-                                            onClick={(e) => {
-                                              e.stopPropagation()
-                                              navigate(`/cases/${c.id}`)
-                                            }}
-                                          >
-                                            <Eye className="h-3 w-3 text-slate-600" />
-                                          </Button>
+                                          <div className="inline-flex items-center gap-0.5">
+                                            <Button
+                                              size="icon"
+                                              variant="ghost"
+                                              className="h-5 w-5"
+                                              title="Mở chi tiết hồ sơ"
+                                              onClick={(e) => {
+                                                e.stopPropagation()
+                                                navigate(`/cases/${c.id}`)
+                                              }}
+                                            >
+                                              <Eye className="h-3 w-3 text-slate-600" />
+                                            </Button>
+                                            <Button
+                                              size="icon"
+                                              variant="ghost"
+                                              className="h-5 w-5"
+                                              title="Xóa hồ sơ"
+                                              onClick={(e) => {
+                                                e.stopPropagation()
+                                                setDeleteTarget(c)
+                                              }}
+                                            >
+                                              <Trash2 className="h-3 w-3 text-red-500" />
+                                            </Button>
+                                          </div>
                                         </td>
                                         <td className="px-2 py-0.5 font-mono text-slate-600 whitespace-nowrap">
                                           {formatDate(c.received_date)}
@@ -488,6 +520,16 @@ export function OtherServiceDebtPage() {
           </table>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Xác nhận xóa hồ sơ"
+        description={`Bạn có chắc muốn xóa hồ sơ "${deleteTarget?.company_name_display || deleteTarget?.case_code}"?`}
+        confirmText="Xóa hồ sơ"
+        loading={deleteCaseMutation.isPending}
+        onConfirm={() => deleteTarget && deleteCaseMutation.mutate(deleteTarget)}
+      />
     </div>
   )
 }

@@ -9,10 +9,13 @@ import {
   Download,
   Plus,
   Search,
-  Wallet
+  Trash2,
+  Wallet,
+  X
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { sortBySheetNo } from '@/features/customers/customerColumns'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,6 +41,18 @@ type DebtFilter = 'all' | 'has_debt' | 'zero_debt'
 type SortMode = 'sheet_no' | 'debt_desc' | 'name_asc'
 
 const isCarryOverPeriod = (periodKey: string) => periodKey.endsWith('_con')
+
+function isDefaultYearPeriod(year: number, periodKey: string): boolean {
+  const prevYear = year - 1
+  const yy = String(year).slice(-2)
+  return (
+    periodKey === `${prevYear}_con` ||
+    periodKey === `q1_${yy}` ||
+    periodKey === `q2_${yy}` ||
+    periodKey === `q3_${yy}` ||
+    periodKey === `q4_${yy}`
+  )
+}
 
 function formatPlainMoney(amount: number): string {
   const n = Number(amount) || 0
@@ -144,6 +159,8 @@ export function FinancePage() {
   const [newPeriodLabel, setNewPeriodLabel] = useState('')
   const [addYearOpen, setAddYearOpen] = useState(false)
   const [newYearInput, setNewYearInput] = useState(String(currentYear + 1))
+  const [deleteCustomerTarget, setDeleteCustomerTarget] = useState<Customer | null>(null)
+  const [deletePeriodTarget, setDeletePeriodTarget] = useState<DvktDebtPeriod | null>(null)
 
   const { data: customers = [], isLoading: loadingCustomers } = useQuery({
     queryKey: ['debt-customers'],
@@ -289,6 +306,45 @@ export function FinancePage() {
       setNewPeriodLabel('')
       setAddPeriodOpen(false)
       queryClient.invalidateQueries({ queryKey: ['dvkt-debt-periods'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteCustomerDebtMutation = useMutation({
+    mutationFn: async (customer: Customer) => {
+      const periodKeys = periods.map((p) => p.period_key)
+      if (periodKeys.length > 0) {
+        const { error } = await supabase
+          .from('dvkt_customer_debts')
+          .delete()
+          .eq('customer_id', customer.id)
+          .in('period_key', periodKeys)
+        if (error) throw error
+      }
+      return customer
+    },
+    onSuccess: (customer) => {
+      toast.success(`Đã xóa dữ liệu công nợ năm ${selectedYear} của "${customer.company_name}"`)
+      queryClient.invalidateQueries({ queryKey: ['dvkt-customer-debts'] })
+      setDeleteCustomerTarget(null)
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deletePeriodMutation = useMutation({
+    mutationFn: async (period: DvktDebtPeriod) => {
+      const { error } = await supabase
+        .from('dvkt_debt_periods')
+        .delete()
+        .eq('id', period.id)
+      if (error) throw error
+      return period
+    },
+    onSuccess: (period) => {
+      toast.success(`Đã xóa kỳ "${period.label}"`)
+      queryClient.invalidateQueries({ queryKey: ['dvkt-debt-periods'] })
+      queryClient.invalidateQueries({ queryKey: ['dvkt-customer-debts'] })
+      setDeletePeriodTarget(null)
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -545,10 +601,28 @@ export function FinancePage() {
                       colSpan={3}
                       className="px-1 py-0.5 text-center whitespace-nowrap font-semibold border-b border-r border-slate-200"
                     >
-                      {p.label}
+                      <span className="inline-flex items-center gap-0.5">
+                        <span>{p.label}</span>
+                        {!isDefaultYearPeriod(selectedYear, p.period_key) && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletePeriodTarget(p)}
+                            title={`Xóa kỳ ${p.label}`}
+                            className="text-slate-400 hover:text-red-600 p-0.5 rounded"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        )}
+                      </span>
                     </th>
                   )
                 )}
+                <th
+                  rowSpan={2}
+                  className="px-1 py-1 text-center whitespace-nowrap font-semibold w-7"
+                >
+                  Xóa
+                </th>
               </tr>
               <tr>
                 <PeriodSubHeaders highlight />
@@ -591,13 +665,14 @@ export function FinancePage() {
                     />
                   )
                 })}
+                <td className="px-1 py-1 text-center text-slate-400">—</td>
               </tr>
 
               {loadingCustomers ? (
                 <tr>
                   <td
                     colSpan={
-                      5 +
+                      6 +
                       periods.reduce((s, p) => s + (isCarryOverPeriod(p.period_key) ? 1 : 3), 0)
                     }
                     className="px-4 py-8 text-center text-xs text-slate-400"
@@ -609,7 +684,7 @@ export function FinancePage() {
                 <tr>
                   <td
                     colSpan={
-                      5 +
+                      6 +
                       periods.reduce((s, p) => s + (isCarryOverPeriod(p.period_key) ? 1 : 3), 0)
                     }
                     className="px-4 py-8 text-center text-xs text-slate-400"
@@ -711,6 +786,17 @@ export function FinancePage() {
                           />
                         )
                       })}
+                      <td className="px-0.5 py-0.5 text-center whitespace-nowrap">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-4 w-4"
+                          title={`Xóa công nợ năm ${selectedYear}`}
+                          onClick={() => setDeleteCustomerTarget(c)}
+                        >
+                          <Trash2 className="h-2.5 w-2.5 text-red-500" />
+                        </Button>
+                      </td>
                     </tr>
                   )
                 })
@@ -817,6 +903,26 @@ export function FinancePage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteCustomerTarget)}
+        onOpenChange={(o) => !o && setDeleteCustomerTarget(null)}
+        title={`Xác nhận xóa công nợ năm ${selectedYear}`}
+        description={`Bạn có chắc muốn xóa toàn bộ số liệu công nợ năm ${selectedYear} của "${deleteCustomerTarget?.company_name}"? Thông tin doanh nghiệp trong menu Khách hàng vẫn được giữ nguyên.`}
+        confirmText="Xóa số liệu"
+        loading={deleteCustomerDebtMutation.isPending}
+        onConfirm={() => deleteCustomerTarget && deleteCustomerDebtMutation.mutate(deleteCustomerTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletePeriodTarget)}
+        onOpenChange={(o) => !o && setDeletePeriodTarget(null)}
+        title="Xác nhận xóa kỳ công nợ"
+        description={`Bạn có chắc muốn xóa kỳ "${deletePeriodTarget?.label}" và toàn bộ số liệu của kỳ này?`}
+        confirmText="Xóa kỳ"
+        loading={deletePeriodMutation.isPending}
+        onConfirm={() => deletePeriodTarget && deletePeriodMutation.mutate(deletePeriodTarget)}
+      />
     </div>
   )
 }

@@ -106,6 +106,28 @@ Deno.serve(async (req) => {
       })
     }
 
+    if (action === 'delete') {
+      const { user_id } = body
+      if (!user_id) {
+        return new Response(JSON.stringify({ error: 'Thiếu user_id cần xóa' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      if (user_id === caller.id) {
+        return new Response(JSON.stringify({ error: 'Không thể tự xóa tài khoản đang đăng nhập' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      const { error } = await adminClient.auth.admin.deleteUser(user_id)
+      if (error) throw error
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     return new Response(JSON.stringify({ error: 'Hành động không hợp lệ' }), {
       status: 400,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

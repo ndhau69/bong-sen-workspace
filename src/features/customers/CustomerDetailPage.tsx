@@ -1,18 +1,23 @@
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Briefcase, CheckSquare, Files, MapPin, Phone, Mail, Calendar } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Briefcase, CheckSquare, Files, MapPin, Phone, Mail, Calendar, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { BUSINESS_TYPE_LABELS, formatDate } from '@/lib/formatters'
 import { KanbanStatusBadge, PriorityBadge, StepStatusBadge } from '@/components/common/StatusBadge'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
+import { toast } from 'sonner'
 import type { CaseDocument, CaseStep, Customer, CustomerColumnConfig, ServiceCase } from '@/types/database'
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const { data: customer, isLoading } = useQuery({
     queryKey: ['customer', id],
@@ -84,6 +89,26 @@ export function CustomerDetailPage() {
     }
   })
 
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from('customers')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', id!)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã lưu trữ (xóa mềm) khách hàng')
+      queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['debt-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['report-customers'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-customers-count'] })
+      navigate('/customers')
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
   if (isLoading) {
     return <div className="p-8 text-center text-xs text-slate-400">Đang tải hồ sơ khách hàng...</div>
   }
@@ -124,10 +149,16 @@ export function CustomerDetailPage() {
             </p>
           </div>
         </div>
-        <Button onClick={() => navigate(`/cases?newForCustomer=${customer.id}`)}>
-          <Briefcase className="h-4 w-4" />
-          Tạo hồ sơ dịch vụ mới
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => navigate(`/cases?newForCustomer=${customer.id}`)}>
+            <Briefcase className="h-4 w-4" />
+            Tạo hồ sơ dịch vụ mới
+          </Button>
+          <Button variant="outline" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setDeleteOpen(true)}>
+            <Trash2 className="h-4 w-4" />
+            Xóa khách hàng
+          </Button>
+        </div>
       </div>
 
       {/* Thông tin tổng quan */}
@@ -328,6 +359,16 @@ export function CustomerDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Xác nhận xóa khách hàng"
+        description={`Bạn có chắc muốn lưu trữ khách hàng "${customer.company_name}"? Dữ liệu hồ sơ liên quan vẫn được bảo toàn.`}
+        confirmText="Xác nhận xóa"
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+      />
     </div>
   )
 }

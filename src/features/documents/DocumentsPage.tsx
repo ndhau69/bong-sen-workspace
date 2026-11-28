@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderPlus, Upload, Search, Eye, Download, Folder, FileText, Trash2 } from 'lucide-react'
+import { FolderPlus, Upload, Search, Eye, Download, Folder, FileText, Trash2, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
-import { Permissions } from '@/lib/permissions'
 import { formatDateTime, formatFileSize } from '@/lib/formatters'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -41,7 +41,6 @@ interface DocExtended extends CaseDocument {
 export function DocumentsPage() {
   const { profile } = useAuth()
   const queryClient = useQueryClient()
-  const canDelete = Permissions.canConfigureWorkflow(profile?.role)
 
   const [search, setSearch] = useState('')
   const [customerFilter, setCustomerFilter] = useState('all')
@@ -61,6 +60,8 @@ export function DocumentsPage() {
   const [uploading, setUploading] = useState(false)
 
   const [previewDoc, setPreviewDoc] = useState<{ doc: DocExtended; url: string } | null>(null)
+  const [deleteDocTarget, setDeleteDocTarget] = useState<DocExtended | null>(null)
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<DocumentFolder | null>(null)
 
   const { data: customers = [] } = useQuery({
     queryKey: ['customers-options'],
@@ -176,6 +177,23 @@ export function DocumentsPage() {
     onSuccess: () => {
       toast.success('Đã xóa tài liệu')
       queryClient.invalidateQueries({ queryKey: ['all-documents'] })
+      setDeleteDocTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteFolderMutation = useMutation({
+    mutationFn: async (folder: DocumentFolder) => {
+      const { error } = await supabase.from('document_folders').delete().eq('id', folder.id)
+      if (error) throw error
+      return folder
+    },
+    onSuccess: (folder) => {
+      toast.success(`Đã xóa thư mục "${folder.name}"`)
+      if (folderFilter === folder.id) setFolderFilter('all')
+      queryClient.invalidateQueries({ queryKey: ['document-folders'] })
+      queryClient.invalidateQueries({ queryKey: ['all-documents'] })
+      setDeleteFolderTarget(null)
     },
     onError: (e: Error) => toast.error(e.message)
   })
@@ -297,19 +315,31 @@ export function DocumentsPage() {
       {folders.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {folders.map((f) => (
-            <button
+            <div
               key={f.id}
-              type="button"
-              onClick={() => setFolderFilter(folderFilter === f.id ? 'all' : f.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                 folderFilter === f.id
                   ? 'border-primary bg-blue-50 text-primary'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              <Folder className="h-3.5 w-3.5 text-amber-500" />
-              {f.name}
-            </button>
+              <button
+                type="button"
+                onClick={() => setFolderFilter(folderFilter === f.id ? 'all' : f.id)}
+                className="inline-flex items-center gap-1.5"
+              >
+                <Folder className="h-3.5 w-3.5 text-amber-500" />
+                {f.name}
+              </button>
+              <button
+                type="button"
+                title="Xóa thư mục"
+                onClick={() => setDeleteFolderTarget(f)}
+                className="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -374,11 +404,14 @@ export function DocumentsPage() {
                       <Button size="sm" variant="ghost" onClick={() => openPreview(d, true)}>
                         <Download className="h-3.5 w-3.5" /> Tải
                       </Button>
-                      {canDelete && (
-                        <Button size="icon" variant="ghost" onClick={() => deleteDocMutation.mutate(d)}>
-                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                        </Button>
-                      )}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title="Xóa tài liệu"
+                        onClick={() => setDeleteDocTarget(d)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                      </Button>
                     </td>
                   </tr>
                 ))
@@ -543,6 +576,26 @@ export function DocumentsPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteDocTarget)}
+        onOpenChange={(o) => !o && setDeleteDocTarget(null)}
+        title="Xác nhận xóa tài liệu"
+        description={`Bạn có chắc muốn xóa tài liệu "${deleteDocTarget?.file_name}"?`}
+        confirmText="Xóa tài liệu"
+        loading={deleteDocMutation.isPending}
+        onConfirm={() => deleteDocTarget && deleteDocMutation.mutate(deleteDocTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteFolderTarget)}
+        onOpenChange={(o) => !o && setDeleteFolderTarget(null)}
+        title="Xác nhận xóa thư mục"
+        description={`Bạn có chắc muốn xóa thư mục "${deleteFolderTarget?.name}"? Các tài liệu bên trong vẫn được giữ lại.`}
+        confirmText="Xóa thư mục"
+        loading={deleteFolderMutation.isPending}
+        onConfirm={() => deleteFolderTarget && deleteFolderMutation.mutate(deleteFolderTarget)}
+      />
     </div>
   )
 }

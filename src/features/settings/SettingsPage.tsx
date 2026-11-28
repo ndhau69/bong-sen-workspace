@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
 import { formatCurrency, formatDateTime } from '@/lib/formatters'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,10 @@ export function SettingsPage() {
   const [newStepTitle, setNewStepTitle] = useState('')
   const [newStepHours, setNewStepHours] = useState('24')
   const [newStepRole, setNewStepRole] = useState<AppRole>('staff')
+  const [deleteServiceTarget, setDeleteServiceTarget] = useState<ServiceItem | null>(null)
+  const [deleteDeptTarget, setDeleteDeptTarget] = useState<Department | null>(null)
+  const [deleteStepTarget, setDeleteStepTarget] = useState<WorkflowTemplateStep | null>(null)
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<AuditLog | null>(null)
 
   const { data: departments = [] } = useQuery({
     queryKey: ['departments'],
@@ -218,7 +223,58 @@ export function SettingsPage() {
     onSuccess: () => {
       toast.success('Đã xóa bước khỏi quy trình mẫu')
       queryClient.invalidateQueries({ queryKey: ['workflow-template-steps'] })
-    }
+      setDeleteStepTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: async (svc: ServiceItem) => {
+      const { error: detachErr } = await supabase
+        .from('service_cases')
+        .update({ service_id: null })
+        .eq('service_id', svc.id)
+      if (detachErr) throw detachErr
+      const { error } = await supabase.from('services').delete().eq('id', svc.id)
+      if (error) throw error
+      return svc
+    },
+    onSuccess: (svc) => {
+      toast.success(`Đã xóa dịch vụ "${svc.name}"`)
+      if (selectedServiceId === svc.id) setSelectedServiceId('')
+      queryClient.invalidateQueries({ queryKey: ['services'] })
+      queryClient.invalidateQueries({ queryKey: ['services-options'] })
+      setDeleteServiceTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteDeptMutation = useMutation({
+    mutationFn: async (dept: Department) => {
+      const { error } = await supabase.from('departments').delete().eq('id', dept.id)
+      if (error) throw error
+      return dept
+    },
+    onSuccess: (dept) => {
+      toast.success(`Đã xóa phòng ban "${dept.name}"`)
+      queryClient.invalidateQueries({ queryKey: ['departments'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-users-list'] })
+      setDeleteDeptTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
+  })
+
+  const deleteAuditLogMutation = useMutation({
+    mutationFn: async (logId: string) => {
+      const { error } = await supabase.from('audit_logs').delete().eq('id', logId)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      toast.success('Đã xóa bản ghi Audit Log')
+      queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
+      setDeleteAuditTarget(null)
+    },
+    onError: (e: Error) => toast.error(e.message)
   })
 
   return (
@@ -285,7 +341,18 @@ export function SettingsPage() {
                             Mã: {svc.code} • SLA chuẩn: {svc.default_duration_days} ngày
                           </div>
                         </div>
-                        <Badge variant="secondary">{formatCurrency(svc.default_price)}</Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="secondary">{formatCurrency(svc.default_price)}</Badge>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            title="Xóa dịch vụ"
+                            onClick={() => setDeleteServiceTarget(svc)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </CardContent>
@@ -333,15 +400,14 @@ export function SettingsPage() {
                               </div>
                             </div>
                           </div>
-                          {canConfigWorkflow && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => deleteTemplateStepMutation.mutate(step.id)}
-                            >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                            </Button>
-                          )}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Xóa bước quy trình"
+                            onClick={() => setDeleteStepTarget(step)}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                          </Button>
                         </div>
                       ))
                     )}
@@ -401,11 +467,22 @@ export function SettingsPage() {
               </CardHeader>
               <CardContent className="divide-y divide-slate-100">
                 {departments.map((d) => (
-                  <div key={d.id} className="py-2.5">
-                    <div className="text-sm font-semibold text-slate-900">
-                      {d.name} <span className="text-xs font-normal text-slate-400">({d.code})</span>
+                  <div key={d.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {d.name} <span className="text-xs font-normal text-slate-400">({d.code})</span>
+                      </div>
+                      {d.description && <div className="text-xs text-slate-500">{d.description}</div>}
                     </div>
-                    {d.description && <div className="text-xs text-slate-500">{d.description}</div>}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 shrink-0"
+                      title="Xóa phòng ban"
+                      onClick={() => setDeleteDeptTarget(d)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                    </Button>
                   </div>
                 ))}
               </CardContent>
@@ -473,6 +550,7 @@ export function SettingsPage() {
                       <th className="px-4 py-2.5">Hành động</th>
                       <th className="px-4 py-2.5">Bảng dữ liệu</th>
                       <th className="px-4 py-2.5">ID đối tượng</th>
+                      <th className="px-2 py-2.5 text-center w-12">Xóa</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -487,6 +565,17 @@ export function SettingsPage() {
                         </td>
                         <td className="px-4 py-2 font-mono text-slate-600">{log.entity_table}</td>
                         <td className="px-4 py-2 font-mono text-slate-400">{log.entity_id || '—'}</td>
+                        <td className="px-2 py-1.5 text-center">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6"
+                            title="Xóa bản ghi Audit Log"
+                            onClick={() => setDeleteAuditTarget(log)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                          </Button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -583,6 +672,46 @@ export function SettingsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteServiceTarget)}
+        onOpenChange={(o) => !o && setDeleteServiceTarget(null)}
+        title="Xác nhận xóa dịch vụ"
+        description={`Bạn có chắc muốn xóa dịch vụ "${deleteServiceTarget?.name}" (${deleteServiceTarget?.code})?`}
+        confirmText="Xóa dịch vụ"
+        loading={deleteServiceMutation.isPending}
+        onConfirm={() => deleteServiceTarget && deleteServiceMutation.mutate(deleteServiceTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteDeptTarget)}
+        onOpenChange={(o) => !o && setDeleteDeptTarget(null)}
+        title="Xác nhận xóa phòng ban"
+        description={`Bạn có chắc muốn xóa phòng ban "${deleteDeptTarget?.name}"?`}
+        confirmText="Xóa phòng ban"
+        loading={deleteDeptMutation.isPending}
+        onConfirm={() => deleteDeptTarget && deleteDeptMutation.mutate(deleteDeptTarget)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteStepTarget)}
+        onOpenChange={(o) => !o && setDeleteStepTarget(null)}
+        title="Xác nhận xóa bước quy trình"
+        description={`Bạn có chắc muốn xóa bước "${deleteStepTarget?.title}" khỏi quy trình mẫu?`}
+        confirmText="Xóa bước"
+        loading={deleteTemplateStepMutation.isPending}
+        onConfirm={() => deleteStepTarget && deleteTemplateStepMutation.mutate(deleteStepTarget.id)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteAuditTarget)}
+        onOpenChange={(o) => !o && setDeleteAuditTarget(null)}
+        title="Xác nhận xóa Audit Log"
+        description={`Bạn có chắc muốn xóa bản ghi Audit Log thao tác ${deleteAuditTarget?.action} trên bảng ${deleteAuditTarget?.entity_table}?`}
+        confirmText="Xóa log"
+        loading={deleteAuditLogMutation.isPending}
+        onConfirm={() => deleteAuditTarget && deleteAuditLogMutation.mutate(deleteAuditTarget.id)}
+      />
     </div>
   )
 }
