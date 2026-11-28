@@ -198,6 +198,9 @@ export function ViettelPostPage() {
           <p className="text-xs text-slate-500 mt-0.5">
             Mặc định: {DEFAULT_SENDER.NAME} ({DEFAULT_SENDER.PHONE}) • Hàng hóa HĐ (hoặc nhập cuối dòng), 100g, Thư (TH), VCN, COD 0đ.
           </p>
+          <p className="text-[11px] text-amber-700 mt-0.5 font-medium">
+            Lưu ý: tính năng này chỉ tạo đơn từ người gửi Công ty Anh Quang Huy, tạo các đơn khác vô Viettel Post tạo thủ công như bình thường
+          </p>
         </div>
         <Button
           type="button"
