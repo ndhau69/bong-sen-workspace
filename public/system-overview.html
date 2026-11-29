@@ -173,9 +173,9 @@
     <header>
       <div>
         <span class="badge">Tài liệu Hệ thống Nội bộ</span>
-        <span class="badge green">Phiên bản ổn định: v0.2</span>
+        <span class="badge green">Phiên bản ổn định: v0.3</span>
         <h1>BÔNG SEN ACCOUNTING — WORKSPACE</h1>
-        <p class="subtitle">Hệ thống Web App (PWA) Quản lý Khách hàng, Báo cáo Thuế - BCTC, Hồ sơ Dịch vụ, Công nợ &amp; Tài liệu</p>
+        <p class="subtitle">Hệ thống Web App (PWA) Quản lý Khách hàng, Báo cáo Thuế - BCTC, Hồ sơ Dịch vụ, Công nợ, Tài liệu &amp; Công cụ</p>
       </div>
       <div style="text-align: right; font-size: 13px; color: #475569;">
         <div><strong>Đơn vị:</strong> Công ty TNHH TM-DV Kế Toán Bông Sen</div>
@@ -200,8 +200,8 @@
         <ul>
           <li><strong>Nền tảng:</strong> Supabase (Singapore <code>ap-southeast-1</code>)</li>
           <li><strong>Project ID:</strong> <code>dxobjmlpavwnyypuoixa</code></li>
-          <li><strong>Database:</strong> PostgreSQL (37 bảng + RLS + Triggers)</li>
-          <li><strong>Dữ liệu thực tế:</strong> 104 khách hàng, 125 hồ sơ dịch vụ, tài liệu <code>Checklist_TLDN.pdf</code></li>
+          <li><strong>Database:</strong> PostgreSQL (40 bảng + RLS + Triggers)</li>
+          <li><strong>Dữ liệu thực tế:</strong> 104 khách hàng (92 đang hoạt động), 123 hồ sơ dịch vụ, 45 doanh nghiệp công nợ DVKT 2026, tài liệu <code>Checklist_TLDN.pdf</code></li>
           <li><strong>Auth &amp; Storage:</strong> Supabase Auth + Bucket riêng <code>case-documents</code></li>
         </ul>
       </div>
@@ -211,7 +211,7 @@
         <ul>
           <li><strong>Thư mục máy local:</strong> <code>d:\bong-sen-workspace</code></li>
           <li><strong>GitHub Repo:</strong> <a href="https://github.com/ndhau69/bong-sen-workspace" target="_blank">ndhau69/bong-sen-workspace</a> (chỉ lưu source)</li>
-          <li><strong>Mốc ổn định:</strong> Tag <code>v0.2</code> (nhánh <code>main</code>) | Mốc nền: <code>v1.0</code></li>
+          <li><strong>Mốc ổn định:</strong> Tag <code>v0.3</code> (nhánh <code>main</code>) | Các mốc cũ: <code>v0.2</code>, <code>v1.0</code></li>
           <li><strong>Backup ZIP local:</strong> <code>d:\Backup\bong-sen-workspace\</code></li>
         </ul>
       </div>
@@ -229,7 +229,7 @@
            ├─ PostgreSQL + RLS   : Lưu dữ liệu &amp; kiểm tra quyền từng dòng theo Role / User
            ├─ Supabase Storage   : Lưu file PDF, Word, Excel, Ảnh (Private + Signed URL)
            ├─ Supabase Realtime  : Đồng bộ dữ liệu &amp; Thông báo tức thì
-           └─ Edge Functions     : manage-employee (tạo/sửa user), sync-google-sheets
+           └─ Edge Functions     : manage-employee, sync-google-sheets, viettelpost-order (Partner API Viettel Post)
 
 Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bong-sen-workspace)
                                       │                    ├─► Backup Artifact (90 ngày)
@@ -277,14 +277,14 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
               URL: <code>https://dxobjmlpavwnyypuoixa.supabase.co</code><br />
               Region: <code>ap-southeast-1</code> (Singapore)
             </td>
-            <td>PostgreSQL 37 bảng + RLS + Triggers + Storage + Realtime + 2 Edge Functions.</td>
+            <td>PostgreSQL 40 bảng + RLS + Triggers + Storage + Realtime + 3 Edge Functions.</td>
           </tr>
           <tr>
             <td><strong>Lưu trữ Mã nguồn</strong></td>
             <td>GitHub</td>
             <td>
               Repo: <a href="https://github.com/ndhau69/bong-sen-workspace" target="_blank">https://github.com/ndhau69/bong-sen-workspace</a><br />
-              Nhánh chính: <code>main</code> | Tag hiện tại: <code>v0.2</code>
+              Nhánh chính: <code>main</code> | Tag hiện tại: <code>v0.3</code>
             </td>
             <td>Chỉ lưu mã nguồn và backup artifact 90 ngày (<code>backup-snapshot.yml</code>).</td>
           </tr>
@@ -342,7 +342,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
     </div>
 
     <div class="card">
-      <h2>Cơ sở dữ liệu PostgreSQL (37 bảng) &amp; Edge Functions</h2>
+      <h2>Cơ sở dữ liệu PostgreSQL (40 bảng) &amp; Edge Functions</h2>
       <table>
         <thead>
           <tr>
@@ -360,17 +360,22 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           <tr>
             <td><strong>Khách hàng (CRM) &amp; BCT - BCTC</strong></td>
             <td><code>customers</code>, <code>customer_column_configs</code>, <code>customer_pic_options</code>, <code>tax_report_columns</code>, <code>tax_report_status_options</code>, <code>customer_tax_tracking</code></td>
-            <td>Cấu trúc Sheet <code>Nhi_BCT</code> (104 KH), cột động, droplist màu PIC &amp; tracking BCT hàng quý / BCTC.</td>
+            <td>Cấu trúc Sheet <code>Nhi_BCT</code> (104 KH), cột động, droplist màu PIC &amp; tracking BCT hàng quý / BCTC (mặc định <code>Chưa nộp</code> ở Q3, Q4, BCTC).</td>
           </tr>
           <tr>
             <td><strong>Hồ sơ dịch vụ</strong></td>
             <td><code>service_cases</code>, <code>case_column_configs</code>, <code>case_service_type_options</code>, <code>case_filing_status_options</code>, <code>case_payment_status_options</code>, <code>service_categories</code>, <code>services</code>, <code>workflow_templates</code>, <code>workflow_template_steps</code>, <code>case_steps</code>, <code>case_subtasks</code>, <code>case_comments</code></td>
-            <td>Đồng bộ Sheet <code>DV KHÁC_2026</code> (125 hồ sơ), cột động, droplist màu tùy biến (<code>Loại</code>, <code>Trạng thái</code>, <code>TTTT</code>), tự tính <code>LN</code>, gán <code>Người làm</code> và trao đổi nội bộ.</td>
+            <td>Đồng bộ Sheet <code>DV KHÁC_2026</code> (123 hồ sơ), cột động, droplist màu tùy biến (<code>Loại</code>, <code>Trạng thái</code>, <code>TTTT</code>), tự tính <code>LN = Giá TG - CP</code>, gán <code>Người làm</code> và trao đổi nội bộ.</td>
           </tr>
           <tr>
             <td><strong>Công nợ DVKT &amp; Đối soát CKS-HĐĐT</strong></td>
-            <td><code>dvkt_debt_periods</code>, <code>dvkt_customer_debts</code>, <code>cks_reconciliation_columns</code>, <code>cks_reconciliation_records</code>, <code>cks_service_options</code>, <code>cks_status_options</code></td>
-            <td>Theo dõi công nợ DVKT theo năm (<code>2025 CÒN</code> + <code>Q1→Q4</code>, tự tổng hợp lên đầu) và đối soát CKS - HĐĐT theo tháng.</td>
+            <td><code>dvkt_debt_periods</code>, <code>dvkt_debt_enterprises</code>, <code>dvkt_enterprise_debts</code>, <code>dvkt_customer_debts</code>, <code>cks_reconciliation_columns</code>, <code>cks_reconciliation_records</code>, <code>cks_service_options</code>, <code>cks_status_options</code></td>
+            <td>Theo dõi công nợ DVKT độc lập nhập thủ công theo năm (<code>2025 CÒN</code> + <code>Q1→Q4</code>, đã nạp 45 DN năm 2026 từ <code>Nhi_Công nợ KH</code>) và đối soát CKS - HĐĐT theo tháng.</td>
+          </tr>
+          <tr>
+            <td><strong>Công cụ (Viettel Post)</strong></td>
+            <td><code>vtp_orders</code></td>
+            <td>Lưu lịch sử vận đơn tạo nhanh qua API Viettel Post (người gửi mặc định Công ty Anh Quang Huy) cùng chi tiết cước &amp; tra cứu.</td>
           </tr>
           <tr>
             <td><strong>Tài chính hồ sơ (RLS riêng)</strong></td>
@@ -384,31 +389,33 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           </tr>
           <tr>
             <td><strong>Edge Functions</strong></td>
-            <td><code>manage-employee</code>, <code>sync-google-sheets</code></td>
-            <td>Tạo user / đặt lại mật khẩu an toàn trên server và đồng bộ 1 chiều sang Google Sheets.</td>
+            <td><code>manage-employee</code>, <code>sync-google-sheets</code>, <code>viettelpost-order</code></td>
+            <td>Quản lý user/mật khẩu an toàn, đồng bộ Google Sheets và kết nối Partner API Viettel Post qua Secret <code>VTP_TOKEN</code>.</td>
           </tr>
         </tbody>
       </table>
       <p style="font-size: 13px; color: #475569; margin-top: 10px;">
-        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0007_sync_logs.sql</code>, <code>0008_security_hardening</code>, <code>0009_screen_permissions.sql</code> → <code>0019_fix_delete_case_financials_trigger.sql</code>.
+        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0022_manual_dvkt_debt_and_bct_defaults.sql</code>.
       </p>
     </div>
 
     <div class="card">
-      <h2>11 Phân hệ &amp; Tài khoản Quản trị hiện có</h2>
+      <h2>13 Phân hệ &amp; Tài khoản Quản trị hiện có</h2>
       <div class="grid" style="margin-bottom: 0;">
         <div>
           <h3>Các màn hình nghiệp vụ</h3>
           <ol>
-            <li><strong>Dashboard:</strong> KPI quản trị &amp; 4 biểu đồ thống kê.</li>
+            <li><strong>Dashboard:</strong> KPI Khách hàng (Tổng / Hoạt động / Ngưng), Doanh thu Bông Sen (= DVKT + DV Khác), Doanh thu &amp; Công nợ DVKT / DV Khác theo bộ lọc Năm (mặc định năm hiện tại), 4 biểu đồ (Doanh thu DVKT theo quý, Doanh thu DV Khác theo tháng từ Giá TG, Khách hàng theo PIC, Phân bổ theo Loại dịch vụ). Kích logo Bông Sen để quay về Dashboard.</li>
             <li><strong>Khách hàng (CRM):</strong> Danh sách chuẩn Sheet <code>Nhi_BCT</code>, cột động, droplist PIC, chi tiết 360°, Import/Export Excel.</li>
-            <li><strong>Báo cáo Thuế - BCTC:</strong> Tự động lấy DN đang hoạt động, cột theo dõi tùy chỉnh theo quý &amp; thẻ lọc tiến độ nhanh.</li>
-            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code>, nút <code>Thao tác</code> đầu dòng, lọc Năm/Tháng/Loại/TTTT, cột <code>Người làm</code>, chi tiết theo <code>Trạng thái</code> &amp; trao đổi nội bộ.</li>
-            <li><strong>Công nợ DVKT:</strong> Tự động load KH, chọn năm hiển thị (2026, 2027...), <code>Tổng công nợ</code> (3 cột) đưa lên đầu + nợ năm trước + Q1→Q4, sắp xếp công nợ cao → thấp.</li>
-            <li><strong>Công nợ DV KHÁC:</strong> Tổng hợp công nợ trung gian (theo <code>Giá TG</code>) theo từng <code>Người gửi</code>, sắp xếp giảm dần theo tổng <code>Giá TG</code>, xem/cập nhật <code>TTTT</code> từng hồ sơ.</li>
+            <li><strong>Báo cáo Thuế - BCTC:</strong> Tự động lấy DN đang hoạt động, cột Q3/Q4/BCTC mặc định chọn sẵn <code>Chưa nộp</code>, thanh thống kê &amp; filter mặc định cột <code>Q4/26</code>.</li>
+            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code>, nút <code>Thao tác</code> đầu dòng, lọc Năm/Tháng/Loại/TTTT, cột <code>Người làm</code>, cho phép xóa đầy đủ.</li>
+            <li><strong>Công nợ DVKT:</strong> Danh sách doanh nghiệp nhập thủ công độc lập theo năm (nạp sẵn 45 DN năm 2026), nút <code>Thêm Doanh nghiệp</code> sinh dòng mới trực tiếp không qua form, tổng hợp Phải thu / Đã trả / Dư nợ.</li>
+            <li><strong>Công nợ DV KHÁC:</strong> Tổng hợp công nợ trung gian (theo <code>Giá TG</code>) theo từng <code>Người gửi</code>, cập nhật <code>TTTT</code> &amp; xóa hồ sơ trực tiếp.</li>
             <li><strong>Đối soát CKS - HĐĐT:</strong> Bảng theo dõi thanh toán CKS &amp; HĐĐT theo tháng, tùy biến cột &amp; thẻ droplist.</li>
             <li><strong>Tài liệu:</strong> Thư mục, upload (KH riêng &amp; tài liệu dùng chung như <code>Checklist_TLDN.pdf</code>), xem trước PDF/Ảnh, phân quyền.</li>
             <li><strong>Báo cáo:</strong> Tổng hợp lọc đa điều kiện + Xuất Excel.</li>
+            <li><strong>Công cụ → Tạo đơn Viettel Post</strong> <em>(nhóm Công cụ mặc định thu gọn)</em>: Dán 1 dòng tạo vận đơn Viettel Post thực tế từ kho Công ty Anh Quang Huy, kiểm tra kết nối VTP &amp; lưu lịch sử vận đơn.</li>
+            <li><strong>Công cụ → Tên Tiếng Anh công ty</strong> <em>(menu con Công cụ)</em>: Chuyển đổi tên doanh nghiệp tiếng Việt sang Tên tiếng Anh, Tên viết tắt và Tên viết tắt ngắn gọn hơn trong 1 ô kết quả chung.</li>
             <li><strong>Cấu hình hệ thống</strong> <em>(mặc định thu gọn)</em>: Dịch vụ, quy trình mẫu, phòng ban, Audit Log, Google Sheets.</li>
             <li><strong>Người dùng &amp; Phân quyền</strong> <em>(menu con Cấu hình hệ thống)</em>: Tạo/Sửa User, Show/Hide màn hình theo Role &amp; từng User.</li>
           </ol>
@@ -446,7 +453,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
             </tbody>
           </table>
           <div class="note">
-            <strong>Lưu ý bảo mật:</strong> Tài liệu này không lưu mật khẩu hay API Secret Key. Tài khoản nhập tên đăng nhập ngắn (không có <code>@</code>) sẽ tự gắn hậu tố <code>@ketoanbongsen.vn</code> khi xác thực Supabase Auth.
+            <strong>Lưu ý bảo mật:</strong> Tài liệu này không lưu mật khẩu hay API Secret Key (bao gồm <code>VTP_TOKEN</code> lưu trong Supabase Edge Function Secrets). Tài khoản nhập tên đăng nhập ngắn (không có <code>@</code>) sẽ tự gắn hậu tố <code>@ketoanbongsen.vn</code> khi xác thực Supabase Auth.
           </div>
         </div>
       </div>
@@ -458,14 +465,14 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
         <li><strong>Chạy test local:</strong> <code>cd d:\bong-sen-workspace &amp;&amp; npm run dev</code> (kiểm tra trước khi đẩy).</li>
         <li><strong>Đẩy code &amp; Deploy:</strong> <code>git add . &amp;&amp; git commit -m "..." &amp;&amp; git push origin main</code>
           <ul>
-            <li>Tự động tạo file <code>.zip</code> backup vào <code>d:\Backup\bong-sen-workspace\</code> (qua <code>.git/hooks/pre-push</code>).</li>
-            <li>Tự động lưu code &amp; snapshot 90 ngày trên GitHub (<code>v0.2</code>).</li>
+            <li>Tự động tạo file <code>.zip</code> backup vào <code>d:\Backup\bong-sen-workspace\</code> (qua <code>.git/hooks/pre-push</code> hoặc <code>npm run backup</code>).</li>
+            <li>Tự động lưu code &amp; snapshot 90 ngày trên GitHub (tag hiện tại <code>v0.3</code>).</li>
             <li>Cloudflare Pages tự động build và phát hành bản mới lên <code>https://ws.thuebongsen.online</code> (và <code>bong-sen-workspace.pages.dev</code>).</li>
           </ul>
         </li>
         <li><strong>Rollback khi cần:</strong>
           <ul>
-            <li>Quay về mốc ổn định: yêu cầu rollback về tag <code>v0.2</code> (hoặc mốc nền <code>v1.0</code>) trên GitHub.</li>
+            <li>Quay về mốc ổn định: yêu cầu rollback về tag <code>v0.3</code>, <code>v0.2</code> hoặc mốc nền <code>v1.0</code> trên GitHub.</li>
             <li>Quay về thời điểm bất kỳ: chọn file <code>.zip</code> theo ngày giờ trong <code>d:\Backup\bong-sen-workspace\</code> hoặc rollback trực tiếp deployment trên Cloudflare Pages.</li>
             <li><strong>Lưu ý Database:</strong> Rollback code không tự hoàn tác dữ liệu đã nhập trong PostgreSQL; nên xuất Excel định kỳ ở từng phân hệ để sao lưu dữ liệu nghiệp vụ.</li>
           </ul>
