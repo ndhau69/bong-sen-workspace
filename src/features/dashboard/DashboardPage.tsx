@@ -1,16 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Users,
-  Briefcase,
-  FolderPlus,
-  Hourglass,
-  Landmark,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
+  UserCheck,
+  UserX,
   TrendingUp,
+  HandCoins,
   Wallet
 } from 'lucide-react'
 import {
@@ -21,173 +17,334 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
   Cell,
-  AreaChart,
-  Area
+  LabelList
 } from 'recharts'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
-import { KANBAN_STATUS_MAP, formatCurrency, isDueSoon, isOverdue } from '@/lib/formatters'
+import { formatCurrency } from '@/lib/formatters'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import type { CasePayment, CaseStep, ServiceCase } from '@/types/database'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import type {
+  Customer,
+  CustomerPicOption,
+  DvktDebtEnterprise,
+  DvktDebtPeriod,
+  DvktEnterpriseDebt,
+  ServiceCase
+} from '@/types/database'
 
 const CHART_COLORS = ['#2563EB', '#0EA5E9', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444', '#64748B', '#EC4899']
+
+function formatCompactMillions(value: number): string {
+  if (!value) return '0'
+  if (Math.abs(value) >= 1_000_000) {
+    const tr = value / 1_000_000
+    return `${Number.isInteger(tr) ? tr : tr.toFixed(1)}tr`
+  }
+  return new Intl.NumberFormat('vi-VN').format(value)
+}
 
 export function DashboardPage() {
   const { profile } = useAuth()
   const navigate = useNavigate()
   const canViewFinance = Permissions.canViewFinance(profile?.role)
 
-  const { data: customerCount = 0 } = useQuery({
-    queryKey: ['dashboard-customers-count'],
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonthPrefix = `${currentYear}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const currentMonthLabel = `${String(now.getMonth() + 1).padStart(2, '0')}/${currentYear}`
+
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear)
+
+  const { data: customers = [] } = useQuery({
+    queryKey: ['dashboard-customers'],
     queryFn: async () => {
-      const { count, error } = await supabase
+      const { data, error } = await supabase
         .from('customers')
-        .select('id', { count: 'exact', head: true })
+        .select('id, operating_status, pic_name')
         .is('deleted_at', null)
       if (error) throw error
-      return count || 0
+      return (data || []) as Pick<Customer, 'id' | 'operating_status' | 'pic_name'>[]
+    }
+  })
+
+  const { data: picOptions = [] } = useQuery({
+    queryKey: ['customer-pic-options'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('customer_pic_options')
+        .select('*')
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return (data || []) as CustomerPicOption[]
     }
   })
 
   const { data: cases = [] } = useQuery({
-    queryKey: ['dashboard-cases', canViewFinance],
+    queryKey: ['dashboard-cases'],
     queryFn: async () => {
-      const selectClause = canViewFinance
-        ? '*, service:services(name), assigned_staff:profiles!service_cases_assigned_staff_id_fkey(full_name), case_financials(*)'
-        : '*, service:services(name), assigned_staff:profiles!service_cases_assigned_staff_id_fkey(full_name)'
-      const { data, error } = await supabase.from('service_cases').select(selectClause)
+      const { data, error } = await supabase
+        .from('service_cases')
+        .select(
+          'id, service_type_label, procedure_name, received_date, intermediary_price, info_sender, payment_status, kanban_status, service:services(name)'
+        )
       if (error) throw error
-      return data as unknown as ServiceCase[]
+      return (data || []) as unknown as ServiceCase[]
     }
   })
 
-  const { data: steps = [] } = useQuery({
-    queryKey: ['dashboard-steps'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('case_steps').select('id, status, due_date, assignee_id')
-      if (error) throw error
-      return data as Pick<CaseStep, 'id' | 'status' | 'due_date' | 'assignee_id'>[]
-    }
-  })
-
-  const { data: payments = [] } = useQuery({
-    queryKey: ['dashboard-payments'],
+  const { data: dvktData } = useQuery({
+    queryKey: ['dashboard-dvkt-debts'],
     enabled: canViewFinance,
     queryFn: async () => {
-      const { data, error } = await supabase.from('case_payments').select('amount, payment_date')
-      if (error) throw error
-      return data as Pick<CasePayment, 'amount' | 'payment_date'>[]
+      const [entRes, perRes, debtRes] = await Promise.all([
+        supabase.from('dvkt_debt_enterprises').select('id, debt_year'),
+        supabase
+          .from('dvkt_debt_periods')
+          .select('period_key, label, debt_year, sort_order, is_active')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true }),
+        supabase.from('dvkt_enterprise_debts').select('enterprise_id, period_key, receivable_amount, paid_amount')
+      ])
+      if (entRes.error) throw entRes.error
+      if (perRes.error) throw perRes.error
+      if (debtRes.error) throw debtRes.error
+      return {
+        enterprises: (entRes.data || []) as Pick<DvktDebtEnterprise, 'id' | 'debt_year'>[],
+        periods: (perRes.data || []) as Pick<
+          DvktDebtPeriod,
+          'period_key' | 'label' | 'debt_year' | 'sort_order' | 'is_active'
+        >[],
+        debts: (debtRes.data || []) as Pick<
+          DvktEnterpriseDebt,
+          'enterprise_id' | 'period_key' | 'receivable_amount' | 'paid_amount'
+        >[]
+      }
     }
   })
 
-  const stats = useMemo(() => {
-    const currentMonth = new Date().toISOString().slice(0, 7)
-    const activeCases = cases.filter((c) => !['completed', 'cancelled'].includes(c.kanban_status))
-    const newReceived = cases.filter((c) => c.kanban_status === 'new_received')
-    const waitingCustomer = cases.filter(
-      (c) => c.kanban_status === 'waiting_customer' || c.kanban_status === 'need_supplement'
-    )
-    const waitingAuthority = cases.filter((c) => c.kanban_status === 'waiting_authority')
-    const completed = cases.filter((c) => c.kanban_status === 'completed')
-    const overdueCases = cases.filter((c) => isOverdue(c.due_date, c.kanban_status))
-    const dueSoonTasks = steps.filter((s) => isDueSoon(s.due_date, s.status))
+  const yearOptions = useMemo(() => {
+    const years = new Set<number>([currentYear])
+    for (const c of cases) {
+      const y = Number((c.received_date || '').slice(0, 4))
+      if (Number.isInteger(y) && y >= 2020) years.add(y)
+    }
+    if (dvktData) {
+      for (const p of dvktData.periods) {
+        if (p.debt_year) years.add(p.debt_year)
+      }
+      for (const e of dvktData.enterprises) {
+        if (e.debt_year) years.add(e.debt_year)
+      }
+    }
+    return Array.from(years).sort((a, b) => b - a)
+  }, [cases, dvktData, currentYear])
 
-    const completedSteps = steps.filter((s) => s.status === 'completed').length
-    const totalSteps = steps.length
-    const completionRate = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0
+  const customerStats = useMemo(() => {
+    let active = 0
+    let inactive = 0
+    for (const c of customers) {
+      if ((c.operating_status || '').trim() === 'Đang hoạt động') {
+        active += 1
+      } else {
+        inactive += 1
+      }
+    }
+    return {
+      total: customers.length,
+      active,
+      inactive
+    }
+  }, [customers])
 
-    const monthRevenue = payments
-      .filter((p) => p.payment_date.startsWith(currentMonth))
-      .reduce((acc, p) => acc + Number(p.amount), 0)
+  const customersByPic = useMemo(() => {
+    const colorMap = new Map<string, string>()
+    for (const p of picOptions) {
+      colorMap.set(p.name, p.color || '#2563EB')
+    }
+    const map = new Map<string, number>()
+    for (const c of customers) {
+      const pic = (c.pic_name || '').trim() || 'Chưa gán PIC'
+      map.set(pic, (map.get(pic) || 0) + 1)
+    }
+    return Array.from(map.entries())
+      .map(([name, value], i) => ({
+        name,
+        value,
+        color:
+          name === 'Chưa gán PIC'
+            ? '#94A3B8'
+            : colorMap.get(name) || CHART_COLORS[i % CHART_COLORS.length]
+      }))
+      .sort((a, b) => b.value - a.value)
+  }, [customers, picOptions])
 
-    const totalDebt = cases
-      .filter((c) => c.kanban_status !== 'cancelled')
-      .reduce((acc, c) => acc + Number(c.case_financials?.remaining_debt || 0), 0)
+  const financeStats = useMemo(() => {
+    const yearPrefix = `${selectedYear}-`
+
+    // 1. Dịch vụ Kế toán (theo selectedYear): Doanh thu = tổng Phải thu các quý; Công nợ = tổng Dư nợ
+    let dvktRevenueYear = 0
+    let dvktPaidYear = 0
+    let dvktRemainingDebt = 0
+    const quarterRevenue: Array<{ quarter: string; revenue: number; paid: number }> = []
+
+    if (dvktData) {
+      const yearEnterprises = dvktData.enterprises.filter((e) => e.debt_year === selectedYear)
+      const yearPeriods = dvktData.periods.filter((p) => p.debt_year === selectedYear)
+      const entIds = new Set(yearEnterprises.map((e) => e.id))
+      const periodTotals = new Map<string, { receivable: number; paid: number; debt: number }>()
+      for (const p of yearPeriods) {
+        periodTotals.set(p.period_key, { receivable: 0, paid: 0, debt: 0 })
+      }
+
+      for (const d of dvktData.debts) {
+        if (!entIds.has(d.enterprise_id)) continue
+        const bucket = periodTotals.get(d.period_key)
+        if (!bucket) continue
+        const receivable = Number(d.receivable_amount) || 0
+        const paid = Number(d.paid_amount) || 0
+        bucket.receivable += receivable
+        bucket.paid += paid
+        bucket.debt += receivable - paid
+      }
+
+      for (const p of yearPeriods) {
+        const b = periodTotals.get(p.period_key) || { receivable: 0, paid: 0, debt: 0 }
+        if (p.period_key.endsWith('_con')) {
+          dvktRemainingDebt += b.debt
+        } else {
+          dvktRevenueYear += b.receivable
+          dvktPaidYear += b.paid
+          dvktRemainingDebt += b.debt
+          quarterRevenue.push({
+            quarter: p.label,
+            revenue: b.receivable,
+            paid: b.paid
+          })
+        }
+      }
+    }
+
+    // 2. Dịch vụ khác (theo selectedYear, lấy từ Giá TG): Doanh thu cả năm & tháng hiện tại; Công nợ nguyên năm selectedYear
+    let otherRevenueYear = 0
+    let otherRevenueCurrentMonth = 0
+    let otherYearReceivableDebt = 0
+    let otherYearPaidDebt = 0
+    let otherRemainingDebt = 0
+    const otherMonthBuckets = Array.from({ length: 12 }, (_, idx) => ({
+      month: `T${String(idx + 1).padStart(2, '0')}`,
+      revenue: 0
+    }))
+
+    for (const c of cases) {
+      if (c.kanban_status === 'cancelled') continue
+      const tg = Number(c.intermediary_price) || 0
+      const receivedDate = c.received_date || ''
+
+      if (receivedDate.startsWith(currentMonthPrefix)) {
+        otherRevenueCurrentMonth += tg
+      }
+
+      if (receivedDate.startsWith(yearPrefix)) {
+        otherRevenueYear += tg
+        const mIdx = Number(receivedDate.slice(5, 7)) - 1
+        if (mIdx >= 0 && mIdx < 12) {
+          otherMonthBuckets[mIdx].revenue += tg
+        }
+
+        const sender = (c.info_sender || '').trim()
+        if (sender) {
+          const isPaid = (c.payment_status || '').toLowerCase().includes('đã thanh toán')
+          otherYearReceivableDebt += tg
+          if (isPaid) {
+            otherYearPaidDebt += tg
+          } else {
+            otherRemainingDebt += tg
+          }
+        }
+      }
+    }
+
+    const totalBongSenRevenue = dvktRevenueYear + otherRevenueYear
 
     return {
-      activeCount: activeCases.length,
-      newReceivedCount: newReceived.length,
-      waitingCustomerCount: waitingCustomer.length,
-      waitingAuthorityCount: waitingAuthority.length,
-      completedCount: completed.length,
-      overdueCount: overdueCases.length,
-      dueSoonCount: dueSoonTasks.length,
-      completionRate,
-      monthRevenue,
-      totalDebt
+      totalBongSenRevenue,
+      dvktRevenueYear,
+      dvktPaidYear,
+      dvktRemainingDebt,
+      quarterRevenue,
+      otherRevenueYear,
+      otherRevenueCurrentMonth,
+      otherYearReceivableDebt,
+      otherYearPaidDebt,
+      otherRemainingDebt,
+      otherRevenueByMonth: otherMonthBuckets
     }
-  }, [cases, steps, payments])
+  }, [cases, dvktData, selectedYear, currentMonthPrefix])
 
+  // Lấy TẤT CẢ loại dịch vụ
   const casesByService = useMemo(() => {
     const map = new Map<string, number>()
     for (const c of cases) {
-      const name = c.service?.name || 'Khác'
+      const name = (c.service_type_label || '').trim() || c.service?.name || c.procedure_name || 'Khác'
       map.set(name, (map.get(name) || 0) + 1)
     }
     return Array.from(map.entries())
-      .map(([name, value]) => ({ name: name.length > 22 ? name.slice(0, 22) + '…' : name, value }))
-      .slice(0, 8)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
   }, [cases])
 
-  const casesByStatus = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const c of cases) {
-      const label = KANBAN_STATUS_MAP[c.kanban_status].label
-      map.set(label, (map.get(label) || 0) + 1)
-    }
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value }))
-  }, [cases])
-
-  const casesByStaff = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const c of cases) {
-      const name = c.assigned_staff?.full_name || 'Chưa phân công'
-      map.set(name, (map.get(name) || 0) + 1)
-    }
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value }))
-  }, [cases])
-
-  const revenueByMonth = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const p of payments) {
-      const m = p.payment_date.slice(0, 7)
-      map.set(m, (map.get(m) || 0) + Number(p.amount))
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([month, total]) => ({ month, total }))
-  }, [payments])
-
-  const kpis = [
-    { label: 'Tổng khách hàng', value: customerCount, icon: Users, color: 'text-blue-600 bg-blue-50', to: '/customers' },
-    { label: 'Hồ sơ đang xử lý', value: stats.activeCount, icon: Briefcase, color: 'text-indigo-600 bg-indigo-50', to: '/cases' },
-    { label: 'Mới tiếp nhận', value: stats.newReceivedCount, icon: FolderPlus, color: 'text-sky-600 bg-sky-50', to: '/cases' },
-    { label: 'Chờ KH bổ sung', value: stats.waitingCustomerCount, icon: Hourglass, color: 'text-amber-600 bg-amber-50', to: '/cases' },
-    { label: 'Tại cơ quan nhà nước', value: stats.waitingAuthorityCount, icon: Landmark, color: 'text-violet-600 bg-violet-50', to: '/cases' },
-    { label: 'Đã hoàn thành', value: stats.completedCount, icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50', to: '/cases' },
-    { label: 'Hồ sơ quá hạn', value: stats.overdueCount, icon: AlertTriangle, color: 'text-red-600 bg-red-50', to: '/cases' },
-    { label: 'Việc sắp đến hạn', value: stats.dueSoonCount, icon: Clock, color: 'text-orange-600 bg-orange-50', to: '/cases' }
+  const customerKpis = [
+    { label: 'Tổng khách hàng', value: customerStats.total, icon: Users, color: 'text-blue-600 bg-blue-50', to: '/customers' },
+    { label: 'KH đang hoạt động', value: customerStats.active, icon: UserCheck, color: 'text-emerald-600 bg-emerald-50', to: '/customers' },
+    { label: 'KH ngưng hoạt động', value: customerStats.inactive, icon: UserX, color: 'text-rose-600 bg-rose-50', to: '/customers' }
   ]
 
+  const serviceChartHeight = Math.max(300, casesByService.length * 30)
+
+  const yearFilterSelect = (
+    <Select value={String(selectedYear)} onValueChange={(v) => setSelectedYear(Number(v))}>
+      <SelectTrigger className="h-7 w-auto min-w-[96px] whitespace-nowrap gap-1.5 px-2.5 text-[11px] font-medium bg-white">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {yearOptions.map((y) => (
+          <SelectItem key={y} value={String(y)} className="text-[11px]">
+            Năm {y}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Dashboard Tổng quan</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Xin chào, <strong>{profile?.full_name}</strong> — Hiệu suất hoàn thành bước công việc toàn hệ thống:{' '}
-            <span className="font-semibold text-primary">{stats.completionRate}%</span>
+            Xin chào, <strong>{profile?.full_name}</strong> — Tổng quan khách hàng, doanh thu &amp; công nợ năm {selectedYear}
           </p>
         </div>
+        {canViewFinance && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500">Năm dữ liệu:</span>
+            {yearFilterSelect}
+          </div>
+        )}
       </div>
 
-      {/* 8 Operational KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        {kpis.map((item) => {
+      {/* KPI Khách hàng */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        {customerKpis.map((item) => {
           const Icon = item.icon
           return (
             <Card
@@ -197,11 +354,11 @@ export function DashboardPage() {
             >
               <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-medium text-slate-500">{item.label}</div>
+                  <div className="text-xs font-medium text-slate-500">{item.label}</div>
                   <div className="text-2xl font-bold text-slate-900 mt-1">{item.value}</div>
                 </div>
-                <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${item.color}`}>
-                  <Icon className="h-4 w-4" />
+                <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${item.color}`}>
+                  <Icon className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
@@ -209,85 +366,161 @@ export function DashboardPage() {
         })}
       </div>
 
-      {/* Finance KPI row (Role restricted) */}
+      {/* Doanh thu (Tổng Bông Sen + DVKT + DV Khác) & Công nợ (DVKT + DV Khác nguyên năm) */}
       {canViewFinance && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Card onClick={() => navigate('/finance')} className="cursor-pointer hover:border-blue-300">
-            <CardContent className="pt-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-slate-500">Doanh thu thực thu tháng này</div>
-                <div className="text-2xl font-bold text-emerald-700 mt-1">{formatCurrency(stats.monthRevenue)}</div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <TrendingUp className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card onClick={() => navigate('/finance')} className="cursor-pointer hover:border-blue-300">
-            <CardContent className="pt-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-slate-500">Tổng công nợ khách hàng</div>
-                <div className="text-2xl font-bold text-amber-600 mt-1">{formatCurrency(stats.totalDebt)}</div>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <Wallet className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <Card className="border-blue-200 bg-blue-50/40">
+              <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-blue-900">
+                    Doanh thu Bông Sen {selectedYear}
+                  </div>
+                  <div className="text-2xl font-bold text-primary mt-1">
+                    {formatCurrency(financeStats.totalBongSenRevenue)}
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-1">
+                    DVKT: <strong>{formatCurrency(financeStats.dvktRevenueYear)}</strong> + DV Khác:{' '}
+                    <strong>{formatCurrency(financeStats.otherRevenueYear)}</strong>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-blue-100 text-primary flex items-center justify-center shrink-0">
+                  <TrendingUp className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card onClick={() => navigate('/finance')} className="cursor-pointer hover:border-blue-300 transition-colors">
+              <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-slate-500">
+                    Doanh thu DVKT (Năm {selectedYear})
+                  </div>
+                  <div className="text-2xl font-bold text-emerald-700 mt-1">
+                    {formatCurrency(financeStats.dvktRevenueYear)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    Bằng tổng số Phải thu năm {selectedYear}
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <TrendingUp className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card onClick={() => navigate('/cases')} className="cursor-pointer hover:border-blue-300 transition-colors">
+              <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-slate-500">
+                    Doanh thu Dịch vụ khác (Năm {selectedYear})
+                  </div>
+                  <div className="text-2xl font-bold text-indigo-700 mt-1">
+                    {formatCurrency(financeStats.otherRevenueYear)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    Tháng {currentMonthLabel} (Giá TG):{' '}
+                    <strong className="text-slate-800">{formatCurrency(financeStats.otherRevenueCurrentMonth)}</strong>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                  <TrendingUp className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Card onClick={() => navigate('/finance')} className="cursor-pointer hover:border-blue-300 transition-colors">
+              <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-slate-500">
+                    Công nợ DVKT (Năm {selectedYear})
+                  </div>
+                  <div className="text-2xl font-bold text-amber-600 mt-1">
+                    {formatCurrency(financeStats.dvktRemainingDebt)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    Đã trả: <strong className="text-emerald-700">{formatCurrency(financeStats.dvktPaidYear)}</strong>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <Wallet className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card onClick={() => navigate('/other-debt')} className="cursor-pointer hover:border-blue-300 transition-colors">
+              <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-medium text-slate-500">
+                    Công nợ Dịch vụ khác (Năm {selectedYear})
+                  </div>
+                  <div className="text-2xl font-bold text-blue-700 mt-1">
+                    {formatCurrency(financeStats.otherRemainingDebt)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    Phải thu TG: <strong>{formatCurrency(financeStats.otherYearReceivableDebt)}</strong> • Đã thu:{' '}
+                    <strong className="text-emerald-700">{formatCurrency(financeStats.otherYearPaidDebt)}</strong>
+                  </div>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                  <HandCoins className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
 
-      {/* 4 Biểu đồ thống kê */}
+      {/* Biểu đồ */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Hồ sơ theo loại dịch vụ</CardTitle>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={casesByService} layout="vertical" margin={{ left: 10, right: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="value" name="Số hồ sơ" fill="#2563EB" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Hồ sơ theo trạng thái</CardTitle>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={casesByStatus} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={85} label>
-                  {casesByStatus.map((_, i) => (
-                    <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
         {canViewFinance && (
           <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Doanh thu theo tháng</CardTitle>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-sm">
+                Doanh thu DVKT theo quý — Năm {selectedYear} (Phải thu)
+              </CardTitle>
+              {yearFilterSelect}
             </CardHeader>
             <CardContent className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={revenueByMonth}>
+                <BarChart data={financeStats.quarterRevenue} margin={{ top: 18, right: 16, left: 4, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
+                  <XAxis dataKey="quarter" interval={0} tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={formatCompactMillions} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val: number) => formatCurrency(val)} />
-                  <Area type="monotone" dataKey="total" name="Thực thu" stroke="#2563EB" fill="#DBEAFE" />
-                </AreaChart>
+                  <Bar dataKey="revenue" name="Phải thu" fill="#10B981" radius={[4, 4, 0, 0]}>
+                    <LabelList
+                      dataKey="revenue"
+                      position="top"
+                      formatter={(val: number) => (val ? formatCompactMillions(val) : '')}
+                      style={{ fontSize: 10, fill: '#334155', fontWeight: 600 }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        )}
+
+        {canViewFinance && (
+          <Card>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-sm">
+                Doanh thu DV khác theo tháng — Năm {selectedYear} (Giá TG)
+              </CardTitle>
+              {yearFilterSelect}
+            </CardHeader>
+            <CardContent className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={financeStats.otherRevenueByMonth} margin={{ top: 18, right: 16, left: 4, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <XAxis dataKey="month" interval={0} tick={{ fontSize: 10 }} />
+                  <YAxis tickFormatter={formatCompactMillions} tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(val: number) => formatCurrency(val)} />
+                  <Bar dataKey="revenue" name="Doanh thu (Giá TG)" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                </BarChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
@@ -295,16 +528,55 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Số lượng hồ sơ theo nhân viên</CardTitle>
+            <CardTitle className="text-sm">Khách hàng theo PIC ({customers.length} KH)</CardTitle>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent style={{ height: serviceChartHeight }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={casesByStaff}>
+              <BarChart data={customersByPic} margin={{ top: 18, right: 16, left: 0, bottom: 32 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <XAxis
+                  dataKey="name"
+                  interval={0}
+                  angle={-15}
+                  textAnchor="end"
+                  height={56}
+                  tick={{ fontSize: 10 }}
+                />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val: number) => [`${val} khách hàng`, 'Số lượng']} />
+                <Bar dataKey="value" name="Số khách hàng" radius={[4, 4, 0, 0]}>
+                  {customersByPic.map((entry, i) => (
+                    <Cell key={i} fill={entry.color} />
+                  ))}
+                  <LabelList dataKey="value" position="top" style={{ fontSize: 10, fill: '#334155', fontWeight: 600 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">
+              Phân bổ theo Loại dịch vụ (Tất cả {casesByService.length} loại)
+            </CardTitle>
+          </CardHeader>
+          <CardContent style={{ height: serviceChartHeight }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={casesByService} layout="vertical" margin={{ left: 6, right: 32 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10 }} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  interval={0}
+                  width={165}
+                  tick={{ fontSize: 10 }}
+                />
                 <Tooltip />
-                <Bar dataKey="value" name="Số hồ sơ" fill="#0EA5E9" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="value" name="Số lượng" fill="#0EA5E9" radius={[0, 4, 4, 0]}>
+                  <LabelList dataKey="value" position="right" style={{ fontSize: 10, fill: '#334155', fontWeight: 600 }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

@@ -42,6 +42,14 @@ import type {
 
 const EMPTY_SELECT = '__EMPTY__'
 const UNFILLED_FILTER = '__UNFILLED__'
+const DEFAULT_UNSUBMITTED_STATUS = 'Chưa nộp'
+const DEFAULT_STATUS_COLUMN_KEYS = new Set(['bct_q3_26', 'bct_q4_26', 'bctc_2026'])
+
+function isDefaultUnsubmittedColumn(col: TaxReportColumn): boolean {
+  if (DEFAULT_STATUS_COLUMN_KEYS.has(col.column_key)) return true
+  if (col.field_type !== 'status_select') return false
+  return /\b(q3|q4|bctc)\b/i.test(col.label)
+}
 
 function InlineTextCell({
   value,
@@ -203,20 +211,41 @@ export function TaxReportsPage() {
     for (const r of trackingRows) {
       const clean: Record<string, string> = {}
       for (const [k, v] of Object.entries(r.values || {})) {
-        if (v) clean[k] = String(v)
+        clean[k] = v == null ? '' : String(v)
       }
       m.set(r.customer_id, clean)
     }
     return m
   }, [trackingRows])
 
-  // Cột mặc định dùng để thống kê tiến độ (ưu tiên cột BCT đầu tiên đang hiển thị)
+  const colMap = useMemo(() => {
+    const m = new Map<string, TaxReportColumn>()
+    for (const c of taxColumns) m.set(c.column_key, c)
+    return m
+  }, [taxColumns])
+
+  const getCellValue = (customerId: string, columnKey: string): string => {
+    const vals = trackingMap.get(customerId)
+    if (vals && Object.prototype.hasOwnProperty.call(vals, columnKey)) {
+      return vals[columnKey] || ''
+    }
+    const col = colMap.get(columnKey)
+    if (col && isDefaultUnsubmittedColumn(col)) {
+      return DEFAULT_UNSUBMITTED_STATUS
+    }
+    return ''
+  }
+
+  // Cột mặc định dùng để thống kê tiến độ & filter (ưu tiên Q4/26, sau đó tới cột status đầu tiên)
   const effectiveSummaryKey = useMemo(() => {
     if (summaryColumnKey && statusColumns.some((c) => c.column_key === summaryColumnKey)) {
       return summaryColumnKey
     }
-    const visibleStatus = visibleColumns.find((c) => c.field_type === 'status_select')
-    return visibleStatus?.column_key || statusColumns[0]?.column_key || ''
+    const visibleStatusCols = visibleColumns.filter((c) => c.field_type === 'status_select')
+    const q4Col = visibleStatusCols.find(
+      (c) => c.column_key === 'bct_q4_26' || /\bq4\b/i.test(c.label)
+    )
+    return q4Col?.column_key || visibleStatusCols[0]?.column_key || statusColumns[0]?.column_key || ''
   }, [summaryColumnKey, statusColumns, visibleColumns])
 
   // Đếm số lượng theo từng trạng thái cho cột đang chọn (sau khi lọc PIC)
@@ -233,8 +262,15 @@ export function TaxReportsPage() {
     let unfilled = 0
     if (!effectiveSummaryKey) return { counts, unfilled: picFilteredCustomers.length }
 
+    const summaryCol = colMap.get(effectiveSummaryKey)
+    const defaultForSummary = summaryCol && isDefaultUnsubmittedColumn(summaryCol) ? DEFAULT_UNSUBMITTED_STATUS : ''
+
     for (const c of picFilteredCustomers) {
-      const val = trackingMap.get(c.id)?.[effectiveSummaryKey] || ''
+      const vals = trackingMap.get(c.id)
+      const val =
+        vals && Object.prototype.hasOwnProperty.call(vals, effectiveSummaryKey)
+          ? vals[effectiveSummaryKey] || ''
+          : defaultForSummary
       if (!val) {
         unfilled += 1
       } else {
@@ -242,14 +278,19 @@ export function TaxReportsPage() {
       }
     }
     return { counts, unfilled }
-  }, [picFilteredCustomers, trackingMap, effectiveSummaryKey])
+  }, [picFilteredCustomers, trackingMap, effectiveSummaryKey, colMap])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const summaryCol = effectiveSummaryKey ? colMap.get(effectiveSummaryKey) : undefined
+    const defaultForSummary = summaryCol && isDefaultUnsubmittedColumn(summaryCol) ? DEFAULT_UNSUBMITTED_STATUS : ''
+
     return picFilteredCustomers.filter((c) => {
       const vals = trackingMap.get(c.id) || {}
       if (effectiveSummaryKey && statusFilter !== 'all') {
-        const cur = vals[effectiveSummaryKey] || ''
+        const cur = Object.prototype.hasOwnProperty.call(vals, effectiveSummaryKey)
+          ? vals[effectiveSummaryKey] || ''
+          : defaultForSummary
         if (statusFilter === UNFILLED_FILTER) {
           if (cur) return false
         } else if (cur !== statusFilter) {
@@ -268,7 +309,7 @@ export function TaxReportsPage() {
         trackMatch
       )
     })
-  }, [picFilteredCustomers, trackingMap, effectiveSummaryKey, statusFilter, search])
+  }, [picFilteredCustomers, trackingMap, effectiveSummaryKey, statusFilter, search, colMap])
 
   const effectivePageSize = pageSize === 0 ? Math.max(1, filtered.length) : pageSize
   const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize))
@@ -286,12 +327,16 @@ export function TaxReportsPage() {
       value: string | null
     }) => {
       const prevVals = trackingMap.get(customerId) || {}
-      const nextVals: Record<string, string | null> = { ...prevVals }
-      if (!value) {
-        delete nextVals[columnKey]
-      } else {
-        nextVals[columnKey] = value
+      const nextVals: Record<string, string> = { ...prevVals }
+      for (const col of taxColumns) {
+        if (
+          isDefaultUnsubmittedColumn(col) &&
+          !Object.prototype.hasOwnProperty.call(nextVals, col.column_key)
+        ) {
+          nextVals[col.column_key] = DEFAULT_UNSUBMITTED_STATUS
+        }
       }
+      nextVals[columnKey] = value || ''
 
       const { error } = await supabase.from('customer_tax_tracking').upsert(
         {
@@ -328,7 +373,6 @@ export function TaxReportsPage() {
 
   const exportToExcel = () => {
     const rows = filtered.map((c) => {
-      const vals = trackingMap.get(c.id) || {}
       const row: Record<string, string> = {
         'No.': c.sheet_no || '',
         'Doanh nghiệp': c.company_name,
@@ -338,7 +382,7 @@ export function TaxReportsPage() {
         'Trạng thái KH': c.operating_status || ''
       }
       for (const col of visibleColumns) {
-        row[col.label] = vals[col.column_key] || ''
+        row[col.label] = getCellValue(c.id, col.column_key)
       }
       return row
     })
@@ -617,7 +661,6 @@ export function TaxReportsPage() {
                 </tr>
               ) : (
                 paginated.map((c) => {
-                  const vals = trackingMap.get(c.id) || {}
                   const picColor = c.pic_name ? picColorMap.get(c.pic_name) || '#2563eb' : '#94a3b8'
                   return (
                     <tr key={c.id} className="hover:bg-slate-50/70">
@@ -663,7 +706,7 @@ export function TaxReportsPage() {
                       </td>
 
                       {visibleColumns.map((col) => {
-                        const cellVal = vals[col.column_key] || ''
+                        const cellVal = getCellValue(c.id, col.column_key)
 
                         if (col.field_type === 'status_select') {
                           const style = cellVal ? statusStyleMap.get(cellVal) : undefined

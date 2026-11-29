@@ -186,7 +186,12 @@ export function AppShell() {
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white border-r border-slate-200">
-      <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
+      <NavLink
+        to="/"
+        onClick={() => setMobileOpen(false)}
+        className="flex items-center gap-2.5 px-4 py-3.5 border-b border-slate-100 hover:bg-slate-50/80 transition-colors cursor-pointer"
+        title="Quay về Dashboard"
+      >
         <img
           src={`${import.meta.env.BASE_URL}logo.png`}
           alt="Bông Sen Accounting"
@@ -195,7 +200,7 @@ export function AppShell() {
         <span className="border-l border-slate-200 pl-2 text-[10px] font-semibold tracking-[0.12em] text-primary uppercase whitespace-nowrap">
           WORKSPACE
         </span>
-      </div>
+      </NavLink>
 
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
         {navItems.map((item) => {

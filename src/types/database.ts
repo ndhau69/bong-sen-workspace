@@ -470,6 +470,26 @@ export interface DvktCustomerDebt {
   updated_at: string
 }
 
+export interface DvktDebtEnterprise {
+  id: string
+  debt_year: number
+  sheet_no: string | null
+  company_name: string
+  row_order: number
+  created_at: string
+  updated_at: string
+}
+
+export interface DvktEnterpriseDebt {
+  id: string
+  enterprise_id: string
+  period_key: string
+  receivable_amount: number
+  paid_amount: number
+  created_at: string
+  updated_at: string
+}
+
 export interface VtpOrder {
   id: string
   order_number: string
