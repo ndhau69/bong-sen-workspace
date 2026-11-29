@@ -200,7 +200,7 @@
         <ul>
           <li><strong>Nền tảng:</strong> Supabase (Singapore <code>ap-southeast-1</code>)</li>
           <li><strong>Project ID:</strong> <code>dxobjmlpavwnyypuoixa</code></li>
-          <li><strong>Database:</strong> PostgreSQL (40 bảng + RLS + Triggers)</li>
+          <li><strong>Database:</strong> PostgreSQL (41 bảng + RLS + Triggers)</li>
           <li><strong>Dữ liệu thực tế:</strong> 104 khách hàng (92 đang hoạt động), 123 hồ sơ dịch vụ, 45 doanh nghiệp công nợ DVKT 2026, tài liệu <code>Checklist_TLDN.pdf</code></li>
           <li><strong>Auth &amp; Storage:</strong> Supabase Auth + Bucket riêng <code>case-documents</code></li>
         </ul>
@@ -277,7 +277,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
               URL: <code>https://dxobjmlpavwnyypuoixa.supabase.co</code><br />
               Region: <code>ap-southeast-1</code> (Singapore)
             </td>
-            <td>PostgreSQL 40 bảng + RLS + Triggers + Storage + Realtime + 3 Edge Functions.</td>
+            <td>PostgreSQL 41 bảng + RLS + Triggers + Storage + Realtime + 3 Edge Functions.</td>
           </tr>
           <tr>
             <td><strong>Lưu trữ Mã nguồn</strong></td>
@@ -342,7 +342,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
     </div>
 
     <div class="card">
-      <h2>Cơ sở dữ liệu PostgreSQL (40 bảng) &amp; Edge Functions</h2>
+      <h2>Cơ sở dữ liệu PostgreSQL (41 bảng) &amp; Edge Functions</h2>
       <table>
         <thead>
           <tr>
@@ -384,8 +384,8 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           </tr>
           <tr>
             <td><strong>Tài liệu &amp; Hệ thống</strong></td>
-            <td><code>document_folders</code>, <code>documents</code>, <code>document_versions</code>, <code>notifications</code>, <code>audit_logs</code>, <code>integration_sync_logs</code></td>
-            <td>Kho tài liệu Storage + tài liệu mẫu dùng chung (<code>Checklist_TLDN.pdf</code>), thông báo Realtime, Audit Log và lịch sử đồng bộ.</td>
+            <td><code>drive_folder_links</code>, <code>document_folders</code>, <code>documents</code>, <code>document_versions</code>, <code>notifications</code>, <code>audit_logs</code>, <code>integration_sync_logs</code></td>
+            <td>Cây thư mục hyperlink mở thẳng Google Drive (<code>3. BONG SEN_HỒ SƠ DỊCH VỤ</code>), kho tài liệu Storage + tài liệu mẫu dùng chung (<code>Checklist_TLDN.pdf</code>), thông báo Realtime, Audit Log và lịch sử đồng bộ.</td>
           </tr>
           <tr>
             <td><strong>Edge Functions</strong></td>
@@ -395,7 +395,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
         </tbody>
       </table>
       <p style="font-size: 13px; color: #475569; margin-top: 10px;">
-        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0022_manual_dvkt_debt_and_bct_defaults.sql</code>.
+        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0023_drive_folder_links.sql</code>.
       </p>
     </div>
 

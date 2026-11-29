@@ -1,6 +1,23 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderPlus, Upload, Search, Eye, Download, Folder, FileText, Trash2, X } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Eye,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  HardDrive,
+  Link2,
+  Pencil,
+  Search,
+  Trash2,
+  Upload,
+  X
+} from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatDateTime, formatFileSize } from '@/lib/formatters'
@@ -30,6 +47,7 @@ import type {
   Customer,
   DocumentAccessScope,
   DocumentFolder,
+  DriveFolderLink,
   ServiceCase
 } from '@/types/database'
 
@@ -38,10 +56,152 @@ interface DocExtended extends CaseDocument {
   service_case?: { case_code: string } | null
 }
 
+interface DriveTreeItem extends DriveFolderLink {
+  children: DriveTreeItem[]
+}
+
 export function DocumentsPage() {
   const { profile } = useAuth()
   const queryClient = useQueryClient()
 
+  // ==================== BỘ THƯ MỤC HYPERLINK GOOGLE DRIVE ====================
+  const [driveSearch, setDriveSearch] = useState('')
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
+  const [driveDialogOpen, setDriveDialogOpen] = useState(false)
+  const [editingDriveLink, setEditingDriveLink] = useState<DriveFolderLink | null>(null)
+  const [driveForm, setDriveForm] = useState({
+    parent_id: '',
+    name: '',
+    drive_url: ''
+  })
+  const [deleteDriveTarget, setDeleteDriveTarget] = useState<DriveFolderLink | null>(null)
+
+  const { data: driveLinks = [], isLoading: loadingDriveLinks } = useQuery({
+    queryKey: ['drive-folder-links'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('drive_folder_links')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('name', { ascending: true })
+      if (error) throw error
+      return (data || []) as DriveFolderLink[]
+    }
+  })
+
+  const driveTree = useMemo(() => {
+    const q = driveSearch.trim().toLowerCase()
+    const nodeMap = new Map<string, DriveTreeItem>()
+    for (const item of driveLinks) {
+      nodeMap.set(item.id, { ...item, children: [] })
+    }
+    const roots: DriveTreeItem[] = []
+    for (const item of driveLinks) {
+      const node = nodeMap.get(item.id)!
+      if (item.parent_id && nodeMap.has(item.parent_id)) {
+        nodeMap.get(item.parent_id)!.children.push(node)
+      } else {
+        roots.push(node)
+      }
+    }
+
+    if (!q) return roots
+
+    const filterTree = (nodes: DriveTreeItem[]): DriveTreeItem[] => {
+      const out: DriveTreeItem[] = []
+      for (const n of nodes) {
+        const filteredChildren = filterTree(n.children)
+        if (n.name.toLowerCase().includes(q) || filteredChildren.length > 0) {
+          out.push({ ...n, children: filteredChildren })
+        }
+      }
+      return out
+    }
+    return filterTree(roots)
+  }, [driveLinks, driveSearch])
+
+  const openAddDriveLink = (parentId = '') => {
+    setEditingDriveLink(null)
+    setDriveForm({
+      parent_id: parentId || driveLinks[0]?.id || '',
+      name: '',
+      drive_url: ''
+    })
+    setDriveDialogOpen(true)
+  }
+
+  const openEditDriveLink = (item: DriveFolderLink) => {
+    setEditingDriveLink(item)
+    setDriveForm({
+      parent_id: item.parent_id || '',
+      name: item.name,
+      drive_url: item.drive_url
+    })
+    setDriveDialogOpen(true)
+  }
+
+  const saveDriveLinkMutation = useMutation({
+    mutationFn: async () => {
+      const name = driveForm.name.trim()
+      const url = driveForm.drive_url.trim()
+      if (!name) throw new Error('Vui lòng nhập tên thư mục')
+      if (!/^https?:\/\//i.test(url)) throw new Error('Vui lòng nhập đường dẫn Google Drive hợp lệ (https://...)')
+
+      if (editingDriveLink) {
+        const { error } = await supabase
+          .from('drive_folder_links')
+          .update({
+            parent_id: driveForm.parent_id || null,
+            name,
+            drive_url: url
+          })
+          .eq('id', editingDriveLink.id)
+        if (error) throw error
+      } else {
+        const siblings = driveLinks.filter((l) => (l.parent_id || '') === (driveForm.parent_id || ''))
+        const maxOrder = siblings.reduce((m, s) => Math.max(m, s.sort_order), 0)
+        const { error } = await supabase.from('drive_folder_links').insert({
+          parent_id: driveForm.parent_id || null,
+          name,
+          drive_url: url,
+          sort_order: maxOrder + 1
+        })
+        if (error) throw error
+      }
+    },
+    onSuccess: () => {
+      toast.success(editingDriveLink ? 'Đã cập nhật link thư mục Drive' : 'Đã thêm thư mục Drive')
+      setDriveDialogOpen(false)
+      setEditingDriveLink(null)
+      queryClient.invalidateQueries({ queryKey: ['drive-folder-links'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const deleteDriveLinkMutation = useMutation({
+    mutationFn: async (item: DriveFolderLink) => {
+      const { error } = await supabase.from('drive_folder_links').delete().eq('id', item.id)
+      if (error) throw error
+      return item
+    },
+    onSuccess: (item) => {
+      toast.success(`Đã xóa lối tắt "${item.name}"`)
+      setDeleteDriveTarget(null)
+      queryClient.invalidateQueries({ queryKey: ['drive-folder-links'] })
+    },
+    onError: (err: Error) => toast.error(err.message)
+  })
+
+  const toggleCollapse = (id: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // ==================== KHO TÀI LIỆU MẪU NỘI BỘ ====================
   const [search, setSearch] = useState('')
   const [customerFilter, setCustomerFilter] = useState('all')
   const [folderFilter, setFolderFilter] = useState('all')
@@ -230,8 +390,7 @@ export function DocumentsPage() {
       window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
       return
     }
-    const isPreviewable =
-      doc.mime_type?.startsWith('image/') || doc.mime_type === 'application/pdf'
+    const isPreviewable = doc.mime_type?.startsWith('image/') || doc.mime_type === 'application/pdf'
     if (isPreviewable) {
       setPreviewDoc({ doc, url: data.signedUrl })
     } else {
@@ -253,25 +412,162 @@ export function DocumentsPage() {
     })
   }, [documents, search, customerFilter, folderFilter])
 
+  const renderDriveTreeNode = (node: DriveTreeItem, depth = 0) => {
+    const hasKids = node.children.length > 0
+    const isExpanded = driveSearch.trim() ? true : !collapsedIds.has(node.id)
+
+    return (
+      <div key={node.id}>
+        <div
+          className="group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-blue-50/60 transition-colors"
+          style={{ paddingLeft: `${depth * 20 + 8}px` }}
+        >
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {hasKids ? (
+              <button
+                type="button"
+                onClick={() => toggleCollapse(node.id)}
+                className="h-5 w-5 flex items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 shrink-0"
+                title={isExpanded ? 'Thu gọn' : 'Mở rộng'}
+              >
+                {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              </button>
+            ) : (
+              <span className="w-5 shrink-0" />
+            )}
+
+            <a
+              href={node.drive_url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 min-w-0 text-xs font-medium text-slate-800 hover:text-primary group/link"
+              title={`Mở "${node.name}" trên Google Drive`}
+            >
+              {hasKids && isExpanded ? (
+                <FolderOpen className="h-4 w-4 text-amber-500 shrink-0" />
+              ) : (
+                <Folder className="h-4 w-4 text-amber-500 shrink-0" />
+              )}
+              <span className="truncate group-hover/link:underline">{node.name}</span>
+              <ExternalLink className="h-3 w-3 text-slate-400 group-hover/link:text-primary shrink-0" />
+            </a>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <a
+              href={node.drive_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 h-6 text-[11px] font-medium text-primary hover:bg-blue-50 hover:border-blue-300"
+            >
+              <ExternalLink className="h-3 w-3" />
+              Mở Drive
+            </a>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 text-slate-500 hover:text-primary"
+              title={`Thêm thư mục con dưới "${node.name}"`}
+              onClick={() => openAddDriveLink(node.id)}
+            >
+              <FolderPlus className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 text-slate-500 hover:text-slate-900"
+              title="Sửa tên / link Drive"
+              onClick={() => openEditDriveLink(node)}
+            >
+              <Pencil className="h-3 w-3" />
+            </Button>
+            {node.parent_id && (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6 text-red-500 hover:bg-red-50"
+                title="Xóa lối tắt thư mục"
+                onClick={() => setDeleteDriveTarget(node)}
+              >
+                <Trash2 className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {hasKids && isExpanded && (
+          <div className="border-l border-slate-200/80 ml-4">
+            {node.children.map((child) => renderDriveTreeNode(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Kho Tài liệu &amp; Chứng từ</h1>
+          <h1 className="text-xl font-bold text-slate-900">Kho Tài liệu &amp; Thư mục Google Drive</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Lưu trữ tập trung PDF, Word, Excel, hình ảnh theo khách hàng và hồ sơ với kiểm soát quyền truy cập.
+            Cây thư mục liên kết trực tiếp tới Google Drive để mở nhanh đúng thư mục upload, kèm kho tài liệu mẫu nội bộ.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setFolderOpen(true)}>
-            <FolderPlus className="h-4 w-4" /> Tạo thư mục
+            <FolderPlus className="h-4 w-4" /> Tạo thư mục nội bộ
           </Button>
           <Button size="sm" onClick={() => setUploadOpen(true)}>
-            <Upload className="h-4 w-4" /> Upload tài liệu
+            <Upload className="h-4 w-4" /> Upload tài liệu nội bộ
           </Button>
         </div>
       </div>
 
+      {/* Bộ cây thư mục Hyperlink Google Drive */}
+      <Card className="border-blue-200">
+        <CardHeader className="py-2 px-3 border-b border-blue-100 bg-blue-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <CardTitle className="text-xs font-semibold text-blue-950 flex items-center gap-1.5">
+            <HardDrive className="h-4 w-4 text-primary" />
+            Cây thư mục Google Drive (bấm vào tên thư mục để mở thẳng sang Drive và upload)
+          </CardTitle>
+          <div className="flex items-center gap-2">
+            <div className="relative w-48 sm:w-56">
+              <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                placeholder="Tìm thư mục Drive..."
+                className="pl-8 h-7 text-xs bg-white"
+                value={driveSearch}
+                onChange={(e) => setDriveSearch(e.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-xs whitespace-nowrap"
+              onClick={() => openAddDriveLink()}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              Thêm link thư mục
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="p-2.5">
+          {loadingDriveLinks ? (
+            <div className="py-6 text-center text-xs text-slate-400">Đang tải cây thư mục Google Drive...</div>
+          ) : driveTree.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400">
+              Không có thư mục phù hợp. Bấm "Thêm link thư mục" để gắn đường dẫn Google Drive mới.
+            </div>
+          ) : (
+            <div className="space-y-0.5">{driveTree.map((root) => renderDriveTreeNode(root, 0))}</div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Bộ lọc kho nội bộ */}
       <Card>
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
@@ -346,7 +642,7 @@ export function DocumentsPage() {
 
       <Card>
         <CardHeader className="py-1.5 px-3">
-          <CardTitle className="text-xs font-semibold">Danh sách tài liệu ({filtered.length})</CardTitle>
+          <CardTitle className="text-xs font-semibold">Danh sách tài liệu nội bộ ({filtered.length})</CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -421,7 +717,84 @@ export function DocumentsPage() {
         </CardContent>
       </Card>
 
-      {/* Dialog Tạo thư mục */}
+      {/* Dialog Thêm / Sửa link thư mục Google Drive */}
+      <Dialog open={driveDialogOpen} onOpenChange={setDriveDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {editingDriveLink ? 'Chỉnh sửa thư mục Google Drive' : 'Thêm link thư mục Google Drive'}
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              saveDriveLinkMutation.mutate()
+            }}
+            className="space-y-3"
+          >
+            <div className="space-y-1">
+              <Label>Thuộc thư mục cha</Label>
+              <Select
+                value={driveForm.parent_id || '__ROOT__'}
+                onValueChange={(v) => setDriveForm({ ...driveForm, parent_id: v === '__ROOT__' ? '' : v })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__ROOT__">-- Cấp gốc --</SelectItem>
+                  {driveLinks
+                    .filter((l) => l.id !== editingDriveLink?.id)
+                    .map((l) => (
+                      <SelectItem key={l.id} value={l.id}>
+                        {l.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label>Tên thư mục hiển thị *</Label>
+              <Input
+                required
+                placeholder="VD: CÔNG TY TNHH ABC"
+                value={driveForm.name}
+                onChange={(e) => setDriveForm({ ...driveForm, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Link Google Drive thư mục *</Label>
+              <Input
+                required
+                type="url"
+                placeholder="https://drive.google.com/drive/folders/..."
+                value={driveForm.drive_url}
+                onChange={(e) => setDriveForm({ ...driveForm, drive_url: e.target.value })}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDriveDialogOpen(false)}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={saveDriveLinkMutation.isPending}>
+                {saveDriveLinkMutation.isPending ? 'Đang lưu...' : 'Lưu thư mục'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteDriveTarget)}
+        onOpenChange={(o) => !o && setDeleteDriveTarget(null)}
+        title="Xóa lối tắt thư mục Google Drive"
+        description={`Bạn có chắc muốn xóa lối tắt "${deleteDriveTarget?.name}" khỏi danh sách? Thư mục gốc trên Google Drive vẫn giữ nguyên.`}
+        confirmText="Xóa lối tắt"
+        loading={deleteDriveLinkMutation.isPending}
+        onConfirm={() => deleteDriveTarget && deleteDriveLinkMutation.mutate(deleteDriveTarget)}
+      />
+
+      {/* Dialog Tạo thư mục nội bộ */}
       <Dialog open={folderOpen} onOpenChange={setFolderOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -473,7 +846,7 @@ export function DocumentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Upload */}
+      {/* Dialog Upload nội bộ */}
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>

@@ -516,3 +516,13 @@ export interface VtpOrder {
   updated_at: string
   creator?: Pick<Profile, 'id' | 'full_name'> | null
 }
+
+export interface DriveFolderLink {
+  id: string
+  parent_id: string | null
+  name: string
+  drive_url: string
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
