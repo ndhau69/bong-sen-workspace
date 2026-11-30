@@ -22,9 +22,12 @@ import {
   ChevronRight,
   Wrench,
   Truck,
-  Languages
+  Languages,
+  Moon,
+  Sun
 } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
+import { useTheme } from '@/features/theme/ThemeContext'
 import { useScreenPermissions } from '@/features/users/useScreenPermissions'
 import type { ScreenKey } from '@/features/users/screenConfig'
 import { Permissions } from '@/lib/permissions'
@@ -57,6 +60,7 @@ interface NavItem {
 
 export function AppShell() {
   const { profile, signOut } = useAuth()
+  const { isDark, toggleTheme } = useTheme()
   const { isScreenVisible } = useScreenPermissions()
   const navigate = useNavigate()
   const location = useLocation()
@@ -120,7 +124,6 @@ export function AppShell() {
 
   const allNavItems: NavItem[] = [
     { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: isScreenVisible('dashboard') },
-    { key: 'customers', to: '/customers', label: 'Khách hàng', icon: Users, visible: isScreenVisible('customers') },
     { key: 'tax_reports', to: '/tax-reports', label: 'Báo cáo Thuế - BCTC', icon: FileCheck2, visible: isScreenVisible('tax_reports') },
     { key: 'cases', to: '/cases', label: 'Hồ sơ dịch vụ', icon: Briefcase, visible: isScreenVisible('cases') },
     {
@@ -138,6 +141,7 @@ export function AppShell() {
       visible: Permissions.canViewFinance(profile?.role) && isScreenVisible('other_debt')
     },
     { key: 'cks_reconciliation', to: '/cks-reconciliation', label: 'Đối soát CKS - HĐĐT', icon: ReceiptText, visible: isScreenVisible('cks_reconciliation') },
+    { key: 'customers', to: '/customers', label: 'Khách hàng', icon: Users, visible: isScreenVisible('customers') },
     { key: 'documents', to: '/documents', label: 'Tài liệu', icon: Files, visible: isScreenVisible('documents') },
     { key: 'reports', to: '/reports', label: 'Báo cáo', icon: BarChart3, visible: isScreenVisible('reports') },
     {
@@ -195,7 +199,7 @@ export function AppShell() {
         <img
           src={`${import.meta.env.BASE_URL}logo.png`}
           alt="Bông Sen Accounting"
-          className="h-8 w-auto shrink-0 object-contain"
+          className="h-8 w-auto shrink-0 object-contain dark:bg-white/95 dark:px-2 dark:py-0.5 dark:rounded-md"
         />
         <span className="border-l border-slate-200 pl-2 text-[10px] font-semibold tracking-[0.12em] text-primary uppercase whitespace-nowrap">
           WORKSPACE
@@ -321,23 +325,34 @@ export function AppShell() {
             {profile?.role ? ROLE_SHORT_LABELS[profile.role] : ''} • {profile?.employee_code || 'NV'}
           </div>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0 text-slate-600 hover:text-slate-900"
+            onClick={toggleTheme}
+            title={isDark ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'}
+            aria-label={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+          >
+            {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1 justify-start text-xs text-slate-600"
+            className="flex-1 justify-center gap-1 px-1.5 text-xs text-slate-600 whitespace-nowrap"
             onClick={() => setPwdDialogOpen(true)}
           >
-            <KeyRound className="h-3.5 w-3.5" />
+            <KeyRound className="h-3.5 w-3.5 shrink-0" />
             Đổi MK
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1 justify-start text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+            className="flex-1 justify-center gap-1 px-1.5 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 whitespace-nowrap"
             onClick={() => signOut()}
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
             Đăng xuất
           </Button>
         </div>
@@ -425,9 +440,9 @@ export function AppShell() {
         <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 lg:hidden grid grid-cols-5 h-14 pb-[env(safe-area-inset-bottom)]">
           {[
             { key: 'dashboard' as ScreenKey, to: '/', label: 'Tổng quan', icon: LayoutDashboard },
-            { key: 'customers' as ScreenKey, to: '/customers', label: 'Khách hàng', icon: Users },
             { key: 'tax_reports' as ScreenKey, to: '/tax-reports', label: 'BCT - BCTC', icon: FileCheck2 },
-            { key: 'cases' as ScreenKey, to: '/cases', label: 'Hồ sơ', icon: Briefcase }
+            { key: 'cases' as ScreenKey, to: '/cases', label: 'Hồ sơ', icon: Briefcase },
+            { key: 'customers' as ScreenKey, to: '/customers', label: 'Khách hàng', icon: Users }
           ]
             .filter((item) => isScreenVisible(item.key))
             .map((item) => {

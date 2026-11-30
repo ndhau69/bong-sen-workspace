@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Lock, User, Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Lock, User, Eye, EyeOff, ShieldCheck, Moon, Sun } from 'lucide-react'
 import { useAuth } from './AuthContext'
+import { useTheme } from '@/features/theme/ThemeContext'
 import { normalizeLoginIdentifier } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +11,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 export function LoginPage() {
   const { session, profile, signIn, authError, loading } = useAuth()
+  const { isDark, toggleTheme } = useTheme()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -30,13 +32,24 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/50 to-slate-100 flex flex-col justify-center items-center p-4">
+    <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/50 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 flex flex-col justify-center items-center p-4">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={toggleTheme}
+        className="absolute top-4 right-4 h-8 px-2.5 gap-1.5"
+        title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+      >
+        {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+        <span className="text-xs">{isDark ? 'Sáng' : 'Tối'}</span>
+      </Button>
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2.5">
           <img
             src={`${import.meta.env.BASE_URL}logo.png`}
             alt="Bông Sen Accounting"
-            className="h-14 w-auto mx-auto object-contain"
+            className="h-14 w-auto mx-auto object-contain dark:bg-white/95 dark:px-3 dark:py-1.5 dark:rounded-lg"
           />
           <p className="text-xs text-slate-500">
             Hệ thống Quản lý Khách hàng, Hồ sơ &amp; Tài chính Nội bộ

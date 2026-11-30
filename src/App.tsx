@@ -23,6 +23,7 @@ import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { UserAccessPage } from '@/features/users/UserAccessPage'
 import { PwaInstallPrompt } from '@/pwa/PwaInstallPrompt'
+import { ThemeProvider, useTheme } from '@/features/theme/ThemeContext'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,15 +34,25 @@ const queryClient = new QueryClient({
   }
 })
 
+function AppToaster() {
+  const { theme } = useTheme()
+  return <Toaster position="top-right" richColors theme={theme} />
+}
+
 export default function App() {
   if (!isSupabaseConfigured) {
-    return <SetupRequiredView />
+    return (
+      <ThemeProvider>
+        <SetupRequiredView />
+      </ThemeProvider>
+    )
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route
@@ -174,10 +185,11 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </BrowserRouter>
-        <PwaInstallPrompt />
-        <Toaster position="top-right" richColors />
-      </AuthProvider>
-    </QueryClientProvider>
+          </BrowserRouter>
+          <PwaInstallPrompt />
+          <AppToaster />
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   )
 }

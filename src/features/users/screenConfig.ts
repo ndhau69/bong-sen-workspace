@@ -24,7 +24,6 @@ export interface ScreenDefinition {
 
 export const APP_SCREENS: ScreenDefinition[] = [
   { key: 'dashboard', label: 'Dashboard', path: '/', description: 'Tổng quan chỉ số & biểu đồ thống kê' },
-  { key: 'customers', label: 'Khách hàng', path: '/customers', description: 'Quản lý khách hàng (CRM)' },
   {
     key: 'tax_reports',
     label: 'Báo cáo Thuế - BCTC',
@@ -45,6 +44,7 @@ export const APP_SCREENS: ScreenDefinition[] = [
     path: '/cks-reconciliation',
     description: 'Theo dõi và đối soát thanh toán Chữ ký số & Hóa đơn điện tử'
   },
+  { key: 'customers', label: 'Khách hàng', path: '/customers', description: 'Quản lý khách hàng (CRM)' },
   { key: 'documents', label: 'Tài liệu', path: '/documents', description: 'Kho lưu trữ tài liệu & chứng từ' },
   { key: 'reports', label: 'Báo cáo', path: '/reports', description: 'Báo cáo tổng hợp & xuất Excel' },
   {

@@ -201,7 +201,7 @@
           <li><strong>Nền tảng:</strong> Supabase (Singapore <code>ap-southeast-1</code>)</li>
           <li><strong>Project ID:</strong> <code>dxobjmlpavwnyypuoixa</code></li>
           <li><strong>Database:</strong> PostgreSQL (41 bảng + RLS + Triggers)</li>
-          <li><strong>Dữ liệu thực tế:</strong> 104 khách hàng (92 đang hoạt động), 123 hồ sơ dịch vụ, 45 doanh nghiệp công nợ DVKT 2026, tài liệu <code>Checklist_TLDN.pdf</code></li>
+          <li><strong>Dữ liệu thực tế:</strong> 104 khách hàng (92 đang hoạt động), 133 hồ sơ dịch vụ, 45 doanh nghiệp công nợ DVKT 2026, tài liệu <code>Checklist_TLDN.pdf</code></li>
           <li><strong>Auth &amp; Storage:</strong> Supabase Auth + Bucket riêng <code>case-documents</code></li>
         </ul>
       </div>
@@ -320,7 +320,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           <tr>
             <td><strong>UI / Styling</strong></td>
             <td>Tailwind CSS + Radix UI (Shadcn/UI) + Lucide Icons</td>
-            <td>Thiết kế gọn mật độ dữ liệu cao, nhất quán màu sắc, responsive Desktop / Mobile.</td>
+            <td>Thiết kế gọn mật độ dữ liệu cao, hỗ trợ <strong>Dark Mode / Light Mode</strong> (nút chuyển bên trái <code>Đổi MK</code>), responsive Desktop / Mobile.</td>
           </tr>
           <tr>
             <td><strong>State &amp; Data</strong></td>
@@ -360,12 +360,12 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           <tr>
             <td><strong>Khách hàng (CRM) &amp; BCT - BCTC</strong></td>
             <td><code>customers</code>, <code>customer_column_configs</code>, <code>customer_pic_options</code>, <code>tax_report_columns</code>, <code>tax_report_status_options</code>, <code>customer_tax_tracking</code></td>
-            <td>Cấu trúc Sheet <code>Nhi_BCT</code> (104 KH), cột động, droplist màu PIC &amp; tracking BCT hàng quý / BCTC (mặc định <code>Chưa nộp</code> ở Q3, Q4, BCTC).</td>
+            <td>Cấu trúc Sheet <code>Nhi_BCT</code> (104 KH), cột động, droplist màu PIC &amp; tracking BCT hàng quý / BCTC (<code>Q3/26</code> đã hoàn tất <code>Chấp nhận</code>, mặc định <code>Chưa nộp</code> ở Q4 &amp; BCTC).</td>
           </tr>
           <tr>
             <td><strong>Hồ sơ dịch vụ</strong></td>
             <td><code>service_cases</code>, <code>case_column_configs</code>, <code>case_service_type_options</code>, <code>case_filing_status_options</code>, <code>case_payment_status_options</code>, <code>service_categories</code>, <code>services</code>, <code>workflow_templates</code>, <code>workflow_template_steps</code>, <code>case_steps</code>, <code>case_subtasks</code>, <code>case_comments</code></td>
-            <td>Đồng bộ Sheet <code>DV KHÁC_2026</code> (123 hồ sơ), cột động, droplist màu tùy biến (<code>Loại</code>, <code>Trạng thái</code>, <code>TTTT</code>), tự tính <code>LN = Giá TG - CP</code>, gán <code>Người làm</code> và trao đổi nội bộ.</td>
+            <td>Đồng bộ Sheet <code>DV KHÁC_2026</code> (133 hồ sơ), cột động, droplist màu tùy biến (<code>Loại</code>, <code>Trạng thái</code>, <code>TTTT</code>), tự tính <code>LN = Giá TG - CP</code> (tự điền Giá TG trống bằng LN), gán <code>Người làm</code> và trao đổi nội bộ.</td>
           </tr>
           <tr>
             <td><strong>Công nợ DVKT &amp; Đối soát CKS-HĐĐT</strong></td>
@@ -405,14 +405,14 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
         <div>
           <h3>Các màn hình nghiệp vụ</h3>
           <ol>
-            <li><strong>Dashboard:</strong> KPI Khách hàng (Tổng / Hoạt động / Ngưng), Doanh thu Bông Sen (= DVKT + DV Khác), Doanh thu &amp; Công nợ DVKT / DV Khác theo bộ lọc Năm (mặc định năm hiện tại), 4 biểu đồ (Doanh thu DVKT theo quý, Doanh thu DV Khác theo tháng từ Giá TG, Khách hàng theo PIC, Phân bổ theo Loại dịch vụ). Kích logo Bông Sen để quay về Dashboard.</li>
-            <li><strong>Khách hàng (CRM):</strong> Danh sách chuẩn Sheet <code>Nhi_BCT</code>, cột động, droplist PIC, chi tiết 360°, Import/Export Excel.</li>
-            <li><strong>Báo cáo Thuế - BCTC:</strong> Tự động lấy DN đang hoạt động, cột Q3/Q4/BCTC mặc định chọn sẵn <code>Chưa nộp</code>, thanh thống kê &amp; filter mặc định cột <code>Q4/26</code>.</li>
-            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code>, nút <code>Thao tác</code> đầu dòng, lọc Năm/Tháng/Loại/TTTT, cột <code>Người làm</code>, cho phép xóa đầy đủ.</li>
+            <li><strong>Dashboard:</strong> KPI Khách hàng (Tổng / Hoạt động / Ngưng), <code>Doanh thu Bông Sen (Năm {selectedYear})</code> nhảy động theo năm (= DVKT + DV Khác), Doanh thu &amp; Công nợ DVKT / DV Khác theo bộ lọc Năm, <strong>6 biểu đồ</strong> (Doanh thu DVKT theo quý, Doanh thu DV Khác theo tháng kèm giá tiền trên cột, Khách hàng theo PIC, Phân bổ theo Loại dịch vụ lọc theo Năm, Biểu đồ tròn Trạng thái Thanh toán &amp; Biểu đồ tròn Trạng thái xử lý). Kích logo Bông Sen để quay về Dashboard.</li>
+            <li><strong>Báo cáo Thuế - BCTC:</strong> Tự động lấy DN đang hoạt động (92 DN), <code>Q3/26</code> đã hoàn tất <code>Chấp nhận</code>, Q4/BCTC mặc định <code>Chưa nộp</code>, nút <code>Xuất Excel</code> cùng hàng ngang &amp; filter mặc định cột <code>Q4/26</code>.</li>
+            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code> (133 hồ sơ), KPI <code>Tổng số hồ sơ</code> / <code>Tổng Giá TG</code> / <code>Tổng LN</code>, mặc định tiếp nhận mới là <code>Mới nhận</code> &amp; <code>Chưa thanh toán</code>, lọc Năm/Tháng/Loại/Trạng thái/TTTT, cột <code>Người làm</code>.</li>
             <li><strong>Công nợ DVKT:</strong> Danh sách doanh nghiệp nhập thủ công độc lập theo năm (nạp sẵn 45 DN năm 2026), nút <code>Thêm Doanh nghiệp</code> sinh dòng mới trực tiếp không qua form, tổng hợp Phải thu / Đã trả / Dư nợ.</li>
             <li><strong>Công nợ DV KHÁC:</strong> Tổng hợp công nợ trung gian (theo <code>Giá TG</code>) theo từng <code>Người gửi</code>, cập nhật <code>TTTT</code> &amp; xóa hồ sơ trực tiếp.</li>
             <li><strong>Đối soát CKS - HĐĐT:</strong> Bảng theo dõi thanh toán CKS &amp; HĐĐT theo tháng, tùy biến cột &amp; thẻ droplist.</li>
-            <li><strong>Tài liệu:</strong> Thư mục, upload (KH riêng &amp; tài liệu dùng chung như <code>Checklist_TLDN.pdf</code>), xem trước PDF/Ảnh, phân quyền.</li>
+            <li><strong>Khách hàng (CRM):</strong> Đặt ngay dưới Đối soát CKS; danh sách chuẩn Sheet <code>Nhi_BCT</code>, cột động, droplist PIC, chi tiết 360°, Import/Export Excel.</li>
+            <li><strong>Tài liệu:</strong> Cây thư mục hyperlink Google Drive (cấp thư mục con mặc định thu gọn), kho lưu trữ nội bộ (<code>Checklist_TLDN.pdf</code>), xem trước PDF/Ảnh, phân quyền.</li>
             <li><strong>Báo cáo:</strong> Tổng hợp lọc đa điều kiện + Xuất Excel.</li>
             <li><strong>Công cụ → Tạo đơn Viettel Post</strong> <em>(nhóm Công cụ mặc định thu gọn)</em>: Dán 1 dòng tạo vận đơn Viettel Post thực tế từ kho Công ty Anh Quang Huy, kiểm tra kết nối VTP &amp; lưu lịch sử vận đơn.</li>
             <li><strong>Công cụ → Tên Tiếng Anh công ty</strong> <em>(menu con Công cụ)</em>: Chuyển đổi tên doanh nghiệp tiếng Việt sang Tên tiếng Anh, Tên viết tắt và Tên viết tắt ngắn gọn hơn trong 1 ô kết quả chung.</li>
