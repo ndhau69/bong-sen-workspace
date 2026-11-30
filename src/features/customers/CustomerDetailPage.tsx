@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Briefcase, CheckSquare, Files, MapPin, Phone, Mail, Calendar, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/features/auth/AuthContext'
+import { Permissions } from '@/lib/permissions'
 import { BUSINESS_TYPE_LABELS, formatDate } from '@/lib/formatters'
 import { KanbanStatusBadge, PriorityBadge, StepStatusBadge } from '@/components/common/StatusBadge'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -15,6 +17,7 @@ import type { CaseDocument, CaseStep, Customer, CustomerColumnConfig, ServiceCas
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const { profile } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -91,15 +94,18 @@ export function CustomerDetailPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from('customers')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('id', id!)
+      if (!Permissions.canDeleteCustomer(profile?.email)) {
+        throw new Error('Chỉ tài khoản hau.nguyen và nhi.pham mới có quyền xóa khách hàng')
+      }
+      const { error } = await supabase.rpc('soft_delete_customer', {
+        p_customer_id: id!
+      })
       if (error) throw error
     },
     onSuccess: () => {
       toast.success('Đã lưu trữ (xóa mềm) khách hàng')
       queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['customers-options'] })
       queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
       queryClient.invalidateQueries({ queryKey: ['debt-customers'] })
       queryClient.invalidateQueries({ queryKey: ['report-customers'] })
@@ -154,10 +160,12 @@ export function CustomerDetailPage() {
             <Briefcase className="h-4 w-4" />
             Tạo hồ sơ dịch vụ mới
           </Button>
-          <Button variant="outline" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setDeleteOpen(true)}>
-            <Trash2 className="h-4 w-4" />
-            Xóa khách hàng
-          </Button>
+          {Permissions.canDeleteCustomer(profile?.email) && (
+            <Button variant="outline" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setDeleteOpen(true)}>
+              <Trash2 className="h-4 w-4" />
+              Xóa khách hàng
+            </Button>
+          )}
         </div>
       </div>
 

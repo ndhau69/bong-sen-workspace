@@ -365,15 +365,18 @@ export function CustomersPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (cust: Customer) => {
-      const { error } = await supabase
-        .from('customers')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('id', cust.id)
+      if (!Permissions.canDeleteCustomer(profile?.email)) {
+        throw new Error('Chỉ tài khoản hau.nguyen và nhi.pham mới có quyền xóa khách hàng')
+      }
+      const { error } = await supabase.rpc('soft_delete_customer', {
+        p_customer_id: cust.id
+      })
       if (error) throw error
     },
     onSuccess: () => {
       toast.success('Đã lưu trữ (xóa mềm) khách hàng')
       queryClient.invalidateQueries({ queryKey: ['customers'] })
+      queryClient.invalidateQueries({ queryKey: ['customers-options'] })
       queryClient.invalidateQueries({ queryKey: ['tax-reports-active-customers'] })
       queryClient.invalidateQueries({ queryKey: ['debt-customers'] })
       queryClient.invalidateQueries({ queryKey: ['report-customers'] })
@@ -963,15 +966,17 @@ export function CustomersPage() {
                             <Pencil className="h-3 w-3 text-slate-600" />
                           </Button>
                         )}
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-5 w-5"
-                          title="Xóa khách hàng"
-                          onClick={() => setDeleteTarget(c)}
-                        >
-                          <Trash2 className="h-3 w-3 text-red-500" />
-                        </Button>
+                        {Permissions.canDeleteCustomer(profile?.email) && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-5 w-5"
+                            title="Xóa khách hàng"
+                            onClick={() => setDeleteTarget(c)}
+                          >
+                            <Trash2 className="h-3 w-3 text-red-500" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -395,7 +395,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
         </tbody>
       </table>
       <p style="font-size: 13px; color: #475569; margin-top: 10px;">
-        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0025_backfill_empty_intermediary_price.sql</code>.
+        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0026_customer_delete_allowlist.sql</code>.
       </p>
     </div>
 
@@ -411,7 +411,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
             <li><strong>Công nợ DVKT:</strong> Danh sách doanh nghiệp nhập thủ công độc lập theo năm (nạp sẵn 45 DN năm 2026), nút <code>Thêm Doanh nghiệp</code> sinh dòng mới trực tiếp không qua form, tổng hợp Phải thu / Đã trả / Dư nợ.</li>
             <li><strong>Công nợ DV KHÁC:</strong> Tổng hợp công nợ trung gian (theo <code>Giá TG</code>) theo từng <code>Người gửi</code>, cập nhật <code>TTTT</code> &amp; xóa hồ sơ trực tiếp.</li>
             <li><strong>Đối soát CKS - HĐĐT:</strong> Bảng theo dõi thanh toán CKS &amp; HĐĐT theo tháng, tùy biến cột &amp; thẻ droplist.</li>
-            <li><strong>Khách hàng (CRM):</strong> Đặt ngay dưới Đối soát CKS; danh sách chuẩn Sheet <code>Nhi_BCT</code>, cột động, droplist PIC, chi tiết 360°, Import/Export Excel.</li>
+            <li><strong>Khách hàng (CRM):</strong> Đặt ngay dưới Đối soát CKS; danh sách chuẩn Sheet <code>Nhi_BCT</code>, cột động, droplist PIC, chi tiết 360°, Import/Export Excel (chỉ <code>hau.nguyen</code> &amp; <code>nhi.pham</code> được quyền xóa KH).</li>
             <li><strong>Tài liệu:</strong> Cây thư mục hyperlink Google Drive (cấp thư mục con mặc định thu gọn), kho lưu trữ nội bộ (<code>Checklist_TLDN.pdf</code>), xem trước PDF/Ảnh, phân quyền.</li>
             <li><strong>Báo cáo:</strong> Tổng hợp lọc đa điều kiện + Xuất Excel.</li>
             <li><strong>Công cụ → Tạo đơn Viettel Post</strong> <em>(nhóm Công cụ mặc định thu gọn)</em>: Dán 1 dòng tạo vận đơn Viettel Post thực tế từ kho Công ty Anh Quang Huy, kiểm tra kết nối VTP &amp; lưu lịch sử vận đơn.</li>
