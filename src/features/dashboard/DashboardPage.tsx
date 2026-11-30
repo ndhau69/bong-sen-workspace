@@ -18,7 +18,10 @@ import {
   Tooltip,
   ResponsiveContainer,
   Cell,
-  LabelList
+  LabelList,
+  PieChart,
+  Pie,
+  Legend
 } from 'recharts'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -43,11 +46,27 @@ import type {
 
 const CHART_COLORS = ['#2563EB', '#0EA5E9', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444', '#64748B', '#EC4899']
 
+function getPaymentSliceColor(label: string, idx: number): string {
+  const s = label.toLowerCase()
+  if (s.includes('đã thanh toán')) return '#10B981'
+  if (s.includes('chưa thanh toán')) return '#EF4444'
+  return CHART_COLORS[idx % CHART_COLORS.length]
+}
+
+function getFilingSliceColor(label: string, idx: number): string {
+  const s = label.toLowerCase()
+  if (s.includes('hoàn tất')) return '#10B981'
+  if (s.includes('đã nộp')) return '#2563EB'
+  if (s.includes('mới nhận') || s.includes('mới nộp')) return '#F59E0B'
+  if (s.includes('gửi kh') || s.includes('ký')) return '#8B5CF6'
+  return CHART_COLORS[idx % CHART_COLORS.length]
+}
+
 function formatCompactMillions(value: number): string {
   if (!value) return '0'
   if (Math.abs(value) >= 1_000_000) {
-    const tr = value / 1_000_000
-    return `${Number.isInteger(tr) ? tr : tr.toFixed(1)}tr`
+    const tr = Number((value / 1_000_000).toFixed(2))
+    return `${tr}tr`
   }
   return new Intl.NumberFormat('vi-VN').format(value)
 }
@@ -63,6 +82,7 @@ export function DashboardPage() {
   const currentMonthLabel = `${String(now.getMonth() + 1).padStart(2, '0')}/${currentYear}`
 
   const [selectedYear, setSelectedYear] = useState<number>(currentYear)
+  const [serviceYear, setServiceYear] = useState<string>(String(currentYear))
 
   const { data: customers = [] } = useQuery({
     queryKey: ['dashboard-customers'],
@@ -94,7 +114,7 @@ export function DashboardPage() {
       const { data, error } = await supabase
         .from('service_cases')
         .select(
-          'id, service_type_label, procedure_name, received_date, intermediary_price, info_sender, payment_status, kanban_status, service:services(name)'
+          'id, service_type_label, procedure_name, received_date, intermediary_price, info_sender, filing_status, payment_status, kanban_status, service:services(name)'
         )
       if (error) throw error
       return (data || []) as unknown as ServiceCase[]
@@ -290,15 +310,41 @@ export function DashboardPage() {
     }
   }, [cases, dvktData, selectedYear, currentMonthPrefix])
 
-  // Lấy TẤT CẢ loại dịch vụ
+  // Lấy TẤT CẢ loại dịch vụ theo năm đã chọn (mặc định năm hiện tại)
   const casesByService = useMemo(() => {
     const map = new Map<string, number>()
+    const prefix = serviceYear === 'all' ? '' : `${serviceYear}-`
     for (const c of cases) {
+      if (prefix && !(c.received_date || '').startsWith(prefix)) continue
       const name = (c.service_type_label || '').trim() || c.service?.name || c.procedure_name || 'Khác'
       map.set(name, (map.get(name) || 0) + 1)
     }
     return Array.from(map.entries())
       .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+  }, [cases, serviceYear])
+
+  // Biểu đồ tròn Trạng thái Thanh toán (TTTT)
+  const casesByPaymentStatus = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const c of cases) {
+      const label = (c.payment_status || '').trim() || 'Chưa cập nhật'
+      map.set(label, (map.get(label) || 0) + 1)
+    }
+    return Array.from(map.entries())
+      .map(([name, value], i) => ({ name, value, color: getPaymentSliceColor(name, i) }))
+      .sort((a, b) => b.value - a.value)
+  }, [cases])
+
+  // Biểu đồ tròn Trạng thái xử lý (filing_status)
+  const casesByFilingStatus = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const c of cases) {
+      const label = (c.filing_status || '').trim() || 'Chưa cập nhật'
+      map.set(label, (map.get(label) || 0) + 1)
+    }
+    return Array.from(map.entries())
+      .map(([name, value], i) => ({ name, value, color: getFilingSliceColor(name, i) }))
       .sort((a, b) => b.value - a.value)
   }, [cases])
 
@@ -374,7 +420,7 @@ export function DashboardPage() {
               <CardContent className="pt-4 pb-4 flex items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-semibold text-blue-900">
-                    Doanh thu Bông Sen {selectedYear}
+                    Doanh thu Bông Sen (Năm {selectedYear})
                   </div>
                   <div className="text-2xl font-bold text-primary mt-1">
                     {formatCurrency(financeStats.totalBongSenRevenue)}
@@ -514,12 +560,19 @@ export function DashboardPage() {
             </CardHeader>
             <CardContent className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={financeStats.otherRevenueByMonth} margin={{ top: 18, right: 16, left: 4, bottom: 8 }}>
+                <BarChart data={financeStats.otherRevenueByMonth} margin={{ top: 20, right: 16, left: 4, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                   <XAxis dataKey="month" interval={0} tick={{ fontSize: 10 }} />
                   <YAxis tickFormatter={formatCompactMillions} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(val: number) => formatCurrency(val)} />
-                  <Bar dataKey="revenue" name="Doanh thu (Giá TG)" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="revenue" name="Doanh thu (Giá TG)" fill="#2563EB" radius={[4, 4, 0, 0]}>
+                    <LabelList
+                      dataKey="revenue"
+                      position="top"
+                      formatter={(val: number) => (val ? formatCompactMillions(val) : '')}
+                      style={{ fontSize: 9.5, fill: '#334155', fontWeight: 600 }}
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>
@@ -556,10 +609,25 @@ export function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
             <CardTitle className="text-sm">
-              Phân bổ theo Loại dịch vụ (Tất cả {casesByService.length} loại)
+              Phân bổ theo Loại dịch vụ ({casesByService.length} loại)
             </CardTitle>
+            <Select value={serviceYear} onValueChange={setServiceYear}>
+              <SelectTrigger className="h-7 w-auto min-w-[96px] whitespace-nowrap gap-1.5 px-2.5 text-[11px] font-medium bg-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-[11px]">
+                  Tất cả năm
+                </SelectItem>
+                {yearOptions.map((y) => (
+                  <SelectItem key={y} value={String(y)} className="text-[11px]">
+                    Năm {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </CardHeader>
           <CardContent style={{ height: serviceChartHeight }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -578,6 +646,61 @@ export function DashboardPage() {
                   <LabelList dataKey="value" position="right" style={{ fontSize: 10, fill: '#334155', fontWeight: 600 }} />
                 </Bar>
               </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        {/* 2 biểu đồ tròn cuối cùng: Trạng thái Thanh toán & Trạng thái xử lý */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Trạng thái Thanh toán</CardTitle>
+          </CardHeader>
+          <CardContent className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={casesByPaymentStatus}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="46%"
+                  outerRadius={82}
+                  label={({ name, value }) => `${name}: ${value}`}
+                >
+                  {casesByPaymentStatus.map((entry, i) => (
+                    <Cell key={i} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(val: number) => [`${val} hồ sơ`, 'Số lượng']} />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Trạng thái xử lý</CardTitle>
+          </CardHeader>
+          <CardContent className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={casesByFilingStatus}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="46%"
+                  outerRadius={82}
+                  label={({ name, value }) => `${name}: ${value}`}
+                >
+                  {casesByFilingStatus.map((entry, i) => (
+                    <Cell key={i} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(val: number) => [`${val} hồ sơ`, 'Số lượng']} />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+              </PieChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>

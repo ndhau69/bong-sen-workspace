@@ -398,7 +398,7 @@ export function TaxReportsPage() {
   return (
     <div className="space-y-2">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FileCheck2 className="h-5 w-5 text-primary" />
             Báo cáo Thuế - BCTC
@@ -407,16 +407,16 @@ export function TaxReportsPage() {
             Tự động lấy danh sách khách hàng đang hoạt động ({activeCustomers.length} DN) để theo dõi tiến độ báo cáo Thuế hàng quý &amp; BCTC.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setColumnsDialogOpen(true)}>
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setColumnsDialogOpen(true)}>
             <Columns3 className="h-4 w-4" />
             Thêm / Sửa cột ({visibleColumns.length})
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setStatusDialogOpen(true)}>
+          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setStatusDialogOpen(true)}>
             <Tag className="h-4 w-4" />
             Define giá trị trạng thái ({activeStatuses.length})
           </Button>
-          <Button variant="outline" size="sm" onClick={exportToExcel}>
+          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={exportToExcel}>
             <Download className="h-4 w-4" />
             Xuất Excel
           </Button>

@@ -66,7 +66,7 @@ export function DocumentsPage() {
 
   // ==================== BỘ THƯ MỤC HYPERLINK GOOGLE DRIVE ====================
   const [driveSearch, setDriveSearch] = useState('')
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set())
+  const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({})
   const [driveDialogOpen, setDriveDialogOpen] = useState(false)
   const [editingDriveLink, setEditingDriveLink] = useState<DriveFolderLink | null>(null)
   const [driveForm, setDriveForm] = useState({
@@ -192,13 +192,8 @@ export function DocumentsPage() {
     onError: (err: Error) => toast.error(err.message)
   })
 
-  const toggleCollapse = (id: string) => {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const toggleCollapse = (id: string, currentlyExpanded: boolean) => {
+    setExpandedOverrides((prev) => ({ ...prev, [id]: !currentlyExpanded }))
   }
 
   // ==================== KHO TÀI LIỆU MẪU NỘI BỘ ====================
@@ -414,7 +409,7 @@ export function DocumentsPage() {
 
   const renderDriveTreeNode = (node: DriveTreeItem, depth = 0) => {
     const hasKids = node.children.length > 0
-    const isExpanded = driveSearch.trim() ? true : !collapsedIds.has(node.id)
+    const isExpanded = driveSearch.trim() ? true : (expandedOverrides[node.id] ?? depth === 0)
 
     return (
       <div key={node.id}>
@@ -426,7 +421,7 @@ export function DocumentsPage() {
             {hasKids ? (
               <button
                 type="button"
-                onClick={() => toggleCollapse(node.id)}
+                onClick={() => toggleCollapse(node.id, isExpanded)}
                 className="h-5 w-5 flex items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 shrink-0"
                 title={isExpanded ? 'Thu gọn' : 'Mở rộng'}
               >

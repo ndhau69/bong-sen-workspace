@@ -292,6 +292,7 @@ export function CasesPage() {
   const [yearFilter, setYearFilter] = useState(currentYearStr)
   const [monthFilter, setMonthFilter] = useState('all')
   const [typeFilter, setTypeFilter] = useState('all')
+  const [filingFilter, setFilingFilter] = useState('all')
   const [paymentFilter, setPaymentFilter] = useState('all')
   const [sortMode, setSortMode] = useState<SortMode>('date_desc')
   const [pageSize, setPageSize] = useState(25)
@@ -433,6 +434,15 @@ export function CasesPage() {
   const activeFilings = useMemo(() => filingOptions.filter((o) => o.is_active), [filingOptions])
   const activePayments = useMemo(() => paymentOptions.filter((o) => o.is_active), [paymentOptions])
 
+  const defaultFilingStatus = useMemo(
+    () => activeFilings.find((f) => /mới\s*(nhận|nộp)/i.test(f.label))?.label || 'Mới nhận',
+    [activeFilings]
+  )
+  const defaultPaymentStatus = useMemo(
+    () => activePayments.find((p) => /chưa thanh toán/i.test(p.label))?.label || 'Chưa thanh toán',
+    [activePayments]
+  )
+
   const buildStyleMap = (list: CasePillOption[]) => {
     const m = new Map<string, { bg: string; text: string }>()
     for (const o of list) m.set(o.label, { bg: o.bg_color, text: o.text_color })
@@ -468,6 +478,7 @@ export function CasesPage() {
       const companyVal = getCaseCellValue(c, 'company_name_display')
 
       if (typeFilter !== 'all' && typeVal !== typeFilter) return false
+      if (filingFilter !== 'all' && filingVal !== filingFilter) return false
       if (paymentFilter !== 'all' && payVal !== paymentFilter) return false
       if (!q) return true
 
@@ -497,18 +508,18 @@ export function CasesPage() {
       return [...list].sort((a, b) => (Number(b.profit_amount) || 0) - (Number(a.profit_amount) || 0))
     }
     return [...list].sort((a, b) => (b.row_order || 0) - (a.row_order || 0))
-  }, [cases, search, yearFilter, monthFilter, typeFilter, paymentFilter, sortMode])
+  }, [cases, search, yearFilter, monthFilter, typeFilter, filingFilter, paymentFilter, sortMode])
 
   const summary = useMemo(() => {
-    let totalQuoted = 0
+    let totalIntermediary = 0
     let totalProfit = 0
     let paidCount = 0
     for (const c of filtered) {
-      totalQuoted += Number(c.quoted_price) || 0
+      totalIntermediary += Number(c.intermediary_price) || 0
       totalProfit += Number(c.profit_amount) || 0
       if ((c.payment_status || '').toLowerCase().includes('đã thanh toán')) paidCount += 1
     }
-    return { totalCount: filtered.length, totalQuoted, totalProfit, paidCount }
+    return { totalCount: filtered.length, totalIntermediary, totalProfit, paidCount }
   }, [filtered])
 
   const effectivePageSize = pageSize === 0 ? Math.max(1, filtered.length) : pageSize
@@ -564,6 +575,7 @@ export function CasesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-cases'] })
     },
     onError: (err: Error) => toast.error(err.message)
   })
@@ -574,9 +586,11 @@ export function CasesPage() {
       const cty = form.company_name_display.trim()
       if (!cty) throw new Error('Vui lòng nhập tên Công ty')
       const quoted = Number(form.quoted_price) || 0
-      const inter = Number(form.intermediary_price) || 0
+      const rawInter = Number(form.intermediary_price) || 0
       const cost = Number(form.cost_amount) || 0
-      const profit = calculateCaseProfit(quoted, inter, cost)
+      const profit = calculateCaseProfit(quoted, rawInter, cost)
+      const inter =
+        form.intermediary_price.trim() === '' && cost === 0 && profit > 0 ? profit : rawInter
 
       const cleanedCustom: Record<string, string> = {}
       for (const [k, v] of Object.entries(form.custom_fields)) {
@@ -619,13 +633,13 @@ export function CasesPage() {
         customer_id: '',
         service_type_label: activeTypes[0]?.label || '',
         company_name_display: '',
-        filing_status: activeFilings[0]?.label || 'Mới nhận',
+        filing_status: defaultFilingStatus,
         received_date: new Date().toISOString().slice(0, 10),
         quoted_price: '',
         intermediary_price: '',
         cost_amount: '',
         info_sender: '',
-        payment_status: activePayments[1]?.label || 'Chưa thanh toán',
+        payment_status: defaultPaymentStatus,
         assigned_staff_id: profile?.id || '',
         notes: '',
         custom_fields: {}
@@ -695,8 +709,8 @@ export function CasesPage() {
                 setForm((prev) => ({
                   ...prev,
                   service_type_label: prev.service_type_label || activeTypes[0]?.label || '',
-                  filing_status: prev.filing_status || activeFilings[2]?.label || 'Mới nhận',
-                  payment_status: prev.payment_status || activePayments[1]?.label || 'Chưa thanh toán',
+                  filing_status: defaultFilingStatus,
+                  payment_status: defaultPaymentStatus,
                   assigned_staff_id: prev.assigned_staff_id || profile?.id || ''
                 }))
                 setCreateOpen(true)
@@ -743,9 +757,9 @@ export function CasesPage() {
         <Card>
           <CardContent className="px-3 py-2 flex items-center justify-between">
             <div>
-              <div className="text-[11px] text-slate-500">Tổng Giá KH</div>
+              <div className="text-[11px] text-slate-500">Tổng Giá TG</div>
               <div className="text-base font-bold text-slate-900">
-                {formatCurrency(summary.totalQuoted)}
+                {formatCurrency(summary.totalIntermediary)}
               </div>
             </div>
             <Wallet className="h-5 w-5 text-indigo-500/70" />
@@ -836,6 +850,30 @@ export function CasesPage() {
                     style={{ backgroundColor: t.bg_color, color: t.text_color }}
                   >
                     {t.label}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={filingFilter}
+            onValueChange={(v) => {
+              setFilingFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
+              <SelectValue placeholder="Trạng thái" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả trạng thái</SelectItem>
+              {activeFilings.map((f) => (
+                <SelectItem key={f.id} value={f.label}>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                    style={{ backgroundColor: f.bg_color, color: f.text_color }}
+                  >
+                    {f.label}
                   </span>
                 </SelectItem>
               ))}
