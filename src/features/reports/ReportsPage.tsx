@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import {
   BUSINESS_TYPE_LABELS,
   KANBAN_COLUMNS,
@@ -18,13 +19,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { toast } from 'sonner'
 import type { CaseStep, Customer, Profile, ServiceCase, ServiceItem } from '@/types/database'
 
@@ -35,9 +29,9 @@ export function ReportsPage() {
 
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
-  const [staffFilter, setStaffFilter] = useState('all')
-  const [serviceFilter, setServiceFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [staffFilters, setStaffFilters] = useState<string[]>([])
+  const [serviceFilters, setServiceFilters] = useState<string[]>([])
+  const [statusFilters, setStatusFilters] = useState<string[]>([])
   const [deleteCaseTarget, setDeleteCaseTarget] = useState<ServiceCase | null>(null)
   const [deleteCustomerTarget, setDeleteCustomerTarget] = useState<Customer | null>(null)
 
@@ -94,15 +88,18 @@ export function ReportsPage() {
   })
 
   const filteredCases = useMemo(() => {
+    const staffSet = new Set(staffFilters)
+    const serviceSet = new Set(serviceFilters)
+    const statusSet = new Set(statusFilters)
     return cases.filter((c) => {
       if (fromDate && c.received_date < fromDate) return false
       if (toDate && c.received_date > toDate) return false
-      if (staffFilter !== 'all' && c.assigned_staff_id !== staffFilter) return false
-      if (serviceFilter !== 'all' && c.service_id !== serviceFilter) return false
-      if (statusFilter !== 'all' && c.kanban_status !== statusFilter) return false
+      if (staffSet.size > 0 && !staffSet.has(c.assigned_staff_id || '')) return false
+      if (serviceSet.size > 0 && !serviceSet.has(c.service_id || '')) return false
+      if (statusSet.size > 0 && !statusSet.has(c.kanban_status)) return false
       return true
     })
-  }, [cases, fromDate, toDate, staffFilter, serviceFilter, statusFilter])
+  }, [cases, fromDate, toDate, staffFilters, serviceFilters, statusFilters])
 
   const progressByCase = useMemo(() => {
     const map = new Map<string, { done: number; total: number }>()
@@ -191,7 +188,7 @@ export function ReportsPage() {
       </div>
 
       {/* Bộ lọc */}
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <Input
             type="date"
@@ -207,45 +204,27 @@ export function ReportsPage() {
             onChange={(e) => setToDate(e.target.value)}
             title="Đến ngày"
           />
-          <Select value={staffFilter} onValueChange={setStaffFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Nhân viên" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả nhân viên</SelectItem>
-              {staffList.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.full_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={serviceFilter} onValueChange={setServiceFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[135px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Dịch vụ" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả dịch vụ</SelectItem>
-              {services.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Trạng thái" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-              {KANBAN_COLUMNS.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={staffFilters}
+            onChange={setStaffFilters}
+            allLabel="Tất cả nhân viên"
+            pluralLabel="Nhân viên"
+            options={staffList.map((s) => ({ value: s.id, label: s.full_name }))}
+          />
+          <MultiSelectFilter
+            values={serviceFilters}
+            onChange={setServiceFilters}
+            allLabel="Tất cả dịch vụ"
+            pluralLabel="Dịch vụ"
+            options={services.map((s) => ({ value: s.id, label: s.name }))}
+          />
+          <MultiSelectFilter
+            values={statusFilters}
+            onChange={setStatusFilters}
+            allLabel="Tất cả trạng thái"
+            pluralLabel="Trạng thái"
+            options={KANBAN_COLUMNS.map((c) => ({ value: c.id, label: c.label }))}
+          />
         </CardContent>
       </Card>
 

@@ -40,6 +40,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import {
   Dialog,
   DialogContent,
@@ -127,8 +128,8 @@ export function CustomersPage() {
   const isAdminOrManager = profile?.role === 'admin' || profile?.role === 'manager'
 
   const [search, setSearch] = useState('')
-  const [picFilter, setPicFilter] = useState<string>('all')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [picFilters, setPicFilters] = useState<string[]>([])
+  const [statusFilters, setStatusFilters] = useState<string[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('sheet_no')
   const [pageSize, setPageSize] = useState<number>(25)
   const [page, setPage] = useState(1)
@@ -235,14 +236,15 @@ export function CustomersPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const picSet = new Set(picFilters)
+    const statusSet = new Set(statusFilters)
     const list = customers.filter((c) => {
-      if (picFilter === '__UNASSIGNED__') {
-        if (c.pic_name) return false
-      } else if (picFilter !== 'all' && c.pic_name !== picFilter) {
-        return false
+      if (picSet.size > 0) {
+        const matchPic = !c.pic_name ? picSet.has('__UNASSIGNED__') : picSet.has(c.pic_name)
+        if (!matchPic) return false
       }
 
-      if (statusFilter !== 'all' && (c.operating_status || '') !== statusFilter) {
+      if (statusSet.size > 0 && !statusSet.has(c.operating_status || '')) {
         return false
       }
 
@@ -273,7 +275,7 @@ export function CustomersPage() {
       return [...list].sort((a, b) => a.company_name.localeCompare(b.company_name, 'vi'))
     }
     return [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-  }, [customers, search, picFilter, statusFilter, sortMode])
+  }, [customers, search, picFilters, statusFilters, sortMode])
 
   const effectivePageSize = pageSize === 0 ? Math.max(1, filtered.length) : pageSize
   const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize))
@@ -801,7 +803,7 @@ export function CustomersPage() {
         </div>
       </div>
 
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -815,48 +817,33 @@ export function CustomersPage() {
               }}
             />
           </div>
-          <Select
-            value={picFilter}
-            onValueChange={(v) => {
-              setPicFilter(v)
+          <MultiSelectFilter
+            values={picFilters}
+            onChange={(next) => {
+              setPicFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[125px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Lọc theo PIC" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả PIC</SelectItem>
-              <SelectItem value="__UNASSIGNED__">Chưa gán PIC</SelectItem>
-              {activePicOptions.map((p) => (
-                <SelectItem key={p.id} value={p.name}>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
-                    {p.name}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => {
-              setStatusFilter(v)
+            allLabel="Tất cả PIC"
+            pluralLabel="PIC"
+            options={[
+              { value: '__UNASSIGNED__', label: 'Chưa gán PIC', muted: true },
+              ...activePicOptions.map((p) => ({
+                value: p.name,
+                label: p.name,
+                dotColor: p.color
+              }))
+            ]}
+          />
+          <MultiSelectFilter
+            values={statusFilters}
+            onChange={(next) => {
+              setStatusFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Trạng thái" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-              {statusChoices.map((st) => (
-                <SelectItem key={st} value={st}>
-                  {st}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            allLabel="Tất cả trạng thái"
+            pluralLabel="Trạng thái"
+            options={statusChoices.map((st) => ({ value: st, label: st }))}
+          />
           <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
             <SelectTrigger className="h-7 w-full sm:w-auto min-w-[150px] whitespace-nowrap gap-1.5 text-xs">
               <SelectValue placeholder="Sắp xếp" />

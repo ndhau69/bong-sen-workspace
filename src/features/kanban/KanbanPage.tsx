@@ -14,6 +14,7 @@ import { AlertCircle, Calendar, User } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { KANBAN_COLUMNS, formatDate, isOverdue } from '@/lib/formatters'
 import { PriorityBadge } from '@/components/common/StatusBadge'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
@@ -159,8 +160,8 @@ export function KanbanPage() {
   const queryClient = useQueryClient()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
-  const [staffFilter, setStaffFilter] = useState('all')
-  const [serviceFilter, setServiceFilter] = useState('all')
+  const [staffFilters, setStaffFilters] = useState<string[]>([])
+  const [serviceFilters, setServiceFilters] = useState<string[]>([])
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
 
@@ -222,14 +223,16 @@ export function KanbanPage() {
   })
 
   const filtered = useMemo(() => {
+    const staffSet = new Set(staffFilters)
+    const serviceSet = new Set(serviceFilters)
     return cases.filter((c) => {
-      if (staffFilter !== 'all' && c.assigned_staff_id !== staffFilter) return false
-      if (serviceFilter !== 'all' && c.service_id !== serviceFilter) return false
+      if (staffSet.size > 0 && !staffSet.has(c.assigned_staff_id || '')) return false
+      if (serviceSet.size > 0 && !serviceSet.has(c.service_id || '')) return false
       if (fromDate && c.received_date < fromDate) return false
       if (toDate && c.received_date > toDate) return false
       return true
     })
-  }, [cases, staffFilter, serviceFilter, fromDate, toDate])
+  }, [cases, staffFilters, serviceFilters, fromDate, toDate])
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
@@ -252,35 +255,23 @@ export function KanbanPage() {
       </div>
 
       {/* Bộ lọc */}
-      <Card>
+      <Card className="relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
-          <Select value={staffFilter} onValueChange={setStaffFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[145px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Lọc theo nhân viên" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả nhân viên</SelectItem>
-              {staffList.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.full_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={staffFilters}
+            onChange={setStaffFilters}
+            allLabel="Tất cả nhân viên"
+            pluralLabel="Nhân viên"
+            options={staffList.map((s) => ({ value: s.id, label: s.full_name }))}
+          />
 
-          <Select value={serviceFilter} onValueChange={setServiceFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[135px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Lọc theo dịch vụ" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả dịch vụ</SelectItem>
-              {services.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={serviceFilters}
+            onChange={setServiceFilters}
+            allLabel="Tất cả dịch vụ"
+            pluralLabel="Dịch vụ"
+            options={services.map((s) => ({ value: s.id, label: s.name }))}
+          />
 
           <Input
             type="date"

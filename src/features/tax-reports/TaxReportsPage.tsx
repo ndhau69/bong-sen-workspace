@@ -20,6 +20,7 @@ import { sortBySheetNo } from '@/features/customers/customerColumns'
 import { TaxColumnsDialog } from './TaxColumnsDialog'
 import { TaxStatusManagerDialog } from './TaxStatusManagerDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -101,11 +102,18 @@ export function TaxReportsPage() {
   const queryClient = useQueryClient()
 
   const [search, setSearch] = useState('')
-  const [picFilter, setPicFilter] = useState<string>('all')
+  const [picFilters, setPicFilters] = useState<string[]>([])
   const [summaryColumnKey, setSummaryColumnKey] = useState<string>('')
-  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [statusFilters, setStatusFilters] = useState<string[]>([])
   const [pageSize, setPageSize] = useState<number>(25)
   const [page, setPage] = useState(1)
+
+  const toggleStatusFilter = (val: string) => {
+    setStatusFilters((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    )
+    setPage(1)
+  }
 
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
@@ -250,12 +258,13 @@ export function TaxReportsPage() {
 
   // Đếm số lượng theo từng trạng thái cho cột đang chọn (sau khi lọc PIC)
   const picFilteredCustomers = useMemo(() => {
+    const picSet = new Set(picFilters)
+    if (picSet.size === 0) return activeCustomers
     return activeCustomers.filter((c) => {
-      if (picFilter === '__UNASSIGNED__') return !c.pic_name
-      if (picFilter !== 'all') return c.pic_name === picFilter
-      return true
+      if (!c.pic_name) return picSet.has('__UNASSIGNED__')
+      return picSet.has(c.pic_name)
     })
-  }, [activeCustomers, picFilter])
+  }, [activeCustomers, picFilters])
 
   const statusCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -284,16 +293,17 @@ export function TaxReportsPage() {
     const q = search.trim().toLowerCase()
     const summaryCol = effectiveSummaryKey ? colMap.get(effectiveSummaryKey) : undefined
     const defaultForSummary = summaryCol && isDefaultUnsubmittedColumn(summaryCol) ? DEFAULT_UNSUBMITTED_STATUS : ''
+    const statusSet = new Set(statusFilters)
 
     return picFilteredCustomers.filter((c) => {
       const vals = trackingMap.get(c.id) || {}
-      if (effectiveSummaryKey && statusFilter !== 'all') {
+      if (effectiveSummaryKey && statusSet.size > 0) {
         const cur = Object.prototype.hasOwnProperty.call(vals, effectiveSummaryKey)
           ? vals[effectiveSummaryKey] || ''
           : defaultForSummary
-        if (statusFilter === UNFILLED_FILTER) {
-          if (cur) return false
-        } else if (cur !== statusFilter) {
+        if (!cur) {
+          if (!statusSet.has(UNFILLED_FILTER)) return false
+        } else if (!statusSet.has(cur)) {
           return false
         }
       }
@@ -309,7 +319,7 @@ export function TaxReportsPage() {
         trackMatch
       )
     })
-  }, [picFilteredCustomers, trackingMap, effectiveSummaryKey, statusFilter, search, colMap])
+  }, [picFilteredCustomers, trackingMap, effectiveSummaryKey, statusFilters, search, colMap])
 
   const effectivePageSize = pageSize === 0 ? Math.max(1, filtered.length) : pageSize
   const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize))
@@ -434,7 +444,7 @@ export function TaxReportsPage() {
                   value={effectiveSummaryKey}
                   onValueChange={(v) => {
                     setSummaryColumnKey(v)
-                    setStatusFilter('all')
+                    setStatusFilters([])
                     setPage(1)
                   }}
                 >
@@ -457,11 +467,11 @@ export function TaxReportsPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setStatusFilter('all')
+                  setStatusFilters([])
                   setPage(1)
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  statusFilter === 'all'
+                  statusFilters.length === 0
                     ? 'border-primary bg-primary text-white'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
@@ -472,17 +482,16 @@ export function TaxReportsPage() {
 
               {activeStatuses.map((st) => {
                 const count = statusCounts.counts.get(st.label) || 0
-                const isSelected = statusFilter === st.label
+                const isSelected = statusFilters.includes(st.label)
                 return (
                   <button
                     key={st.id}
                     type="button"
-                    onClick={() => {
-                      setStatusFilter(isSelected ? 'all' : st.label)
-                      setPage(1)
-                    }}
+                    onClick={() => toggleStatusFilter(st.label)}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
-                      isSelected ? 'ring-2 ring-slate-900 ring-offset-1' : 'opacity-90 hover:opacity-100'
+                      isSelected
+                        ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1 dark:ring-offset-slate-900'
+                        : 'opacity-90 hover:opacity-100'
                     }`}
                     style={{ backgroundColor: st.bg_color, color: st.text_color }}
                   >
@@ -494,12 +503,9 @@ export function TaxReportsPage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setStatusFilter(statusFilter === UNFILLED_FILTER ? 'all' : UNFILLED_FILTER)
-                  setPage(1)
-                }}
+                onClick={() => toggleStatusFilter(UNFILLED_FILTER)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  statusFilter === UNFILLED_FILTER
+                  statusFilters.includes(UNFILLED_FILTER)
                     ? 'border-slate-900 bg-slate-800 text-white'
                     : 'border-dashed border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
@@ -513,7 +519,7 @@ export function TaxReportsPage() {
       )}
 
       {/* Bộ lọc tìm kiếm */}
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -527,54 +533,48 @@ export function TaxReportsPage() {
               }}
             />
           </div>
-          <Select
-            value={picFilter}
-            onValueChange={(v) => {
-              setPicFilter(v)
+          <MultiSelectFilter
+            values={picFilters}
+            onChange={(next) => {
+              setPicFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[125px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Lọc theo PIC" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả PIC</SelectItem>
-              <SelectItem value="__UNASSIGNED__">Chưa gán PIC</SelectItem>
-              {activePicOptions.map((p) => (
-                <SelectItem key={p.id} value={p.name}>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
-                    {p.name}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => {
-              setStatusFilter(v)
+            allLabel="Tất cả PIC"
+            pluralLabel="PIC"
+            options={[
+              { value: '__UNASSIGNED__', label: 'Chưa gán PIC', muted: true },
+              ...activePicOptions.map((p) => ({
+                value: p.name,
+                label: p.name,
+                dotColor: p.color
+              }))
+            ]}
+          />
+          <MultiSelectFilter
+            values={statusFilters}
+            onChange={(next) => {
+              setStatusFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[165px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Lọc trạng thái BCT" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái cột chọn</SelectItem>
-              <SelectItem value={UNFILLED_FILTER}>Chưa điền</SelectItem>
-              {activeStatuses.map((st) => (
-                <SelectItem key={st.id} value={st.label}>
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: st.bg_color, color: st.text_color }}
-                  >
-                    {st.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            allLabel="Tất cả trạng thái cột chọn"
+            pluralLabel="Trạng thái"
+            totalCount={picFilteredCustomers.length}
+            options={[
+              {
+                value: UNFILLED_FILTER,
+                label: 'Chưa điền',
+                count: statusCounts.unfilled,
+                muted: true
+              },
+              ...activeStatuses.map((st) => ({
+                value: st.label,
+                label: st.label,
+                badgeBg: st.bg_color,
+                badgeText: st.text_color,
+                count: statusCounts.counts.get(st.label) || 0
+              }))
+            ]}
+          />
         </CardContent>
       </Card>
 

@@ -23,7 +23,15 @@ Khi tạo mới hoặc chỉnh sửa bất kỳ màn hình danh sách / bảng d
    - Nếu bảng có 2 hàng `<thead>` (`rowSpan={2}`), cố định chiều cao hàng 1 (VD: `h-6`) và đặt `top-6` cho các `<th>` ở hàng 2.
    - Trên `<tbody>`, dùng `[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0` thay cho `divide-y` (vì `border-separate` không vẽ border trên `<tr>`).
 
-## 2. Quy tắc chung khác
+## 2. Quy tắc Bộ lọc Multi-Choice cho mọi thanh lọc dữ liệu
+Khi tạo mới hoặc chỉnh sửa bất kỳ bộ lọc danh sách / bảng dữ liệu nào:
+- **Mặc định dùng Multi-choice (`MultiSelectFilter` tại `src/components/common/MultiSelectFilter.tsx`)** cho toàn bộ các dropdown lọc giá trị (Năm, Tháng, Loại dịch vụ, Trạng thái, TTTT, Người gửi, PIC, Khách hàng, Thư mục, Nhân viên, Công nợ, ...).
+- Quy ước state: dùng mảng `string[]` (`[]` = "Tất cả", không lọc; có phần tử = lọc khớp bất kỳ giá trị nào trong mảng).
+- Chỉ giữ Single-select cho các control không phải bộ lọc nhiều giá trị như: Sắp xếp (`sortMode`), Số dòng/trang (`pageSize`), chọn Năm bảng kỳ (`selectedYear` ở Công nợ DVKT / Dashboard), chọn cột thống kê (`summaryColumnKey` ở BCT), hoặc ô sửa dữ liệu inline trong bảng.
+- Card chứa thanh bộ lọc phải gắn `relative z-30` để dropdown `z-50` nổi phía trên header bảng `z-20` mà không bị che.
+- Nếu màn hình có thêm thanh pill đếm nhanh trạng thái bên trên (như Hồ sơ dịch vụ, BCT), click các pill phải đồng bộ 2 chiều với mảng state multi-choice của bộ lọc.
+
+## 3. Quy tắc chung khác
 - Hỗ trợ đồng bộ **Light Mode / Dark Mode** (`.dark` CSS rules trong `src/index.css` và `ThemeContext`).
 - Mọi thao tác **xóa khách hàng (CRM)** chỉ cho phép 2 tài khoản `hau.nguyen` và `nhi.pham` (cả Frontend lẫn Supabase RPC/Trigger).
 - Khi chạy lệnh trên Windows PowerShell: dùng `;` thay cho `&&`, dùng `npm.cmd` / `npx.cmd`.

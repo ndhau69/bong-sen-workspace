@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { STEP_STATUS_META, formatDateTime, isDueSoon, isOverdue } from '@/lib/formatters'
 import { StepStatusBadge } from '@/components/common/StatusBadge'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
@@ -33,7 +34,7 @@ export function TasksPage() {
   const queryClient = useQueryClient()
 
   const [scope, setScope] = useState<'mine' | 'all'>('mine')
-  const [statusFilter, setStatusFilter] = useState<string>('active')
+  const [statusFilters, setStatusFilters] = useState<string[]>(['active'])
   const [search, setSearch] = useState('')
 
   const { data: steps = [], isLoading } = useQuery({
@@ -69,11 +70,16 @@ export function TasksPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const statusSet = new Set(statusFilters)
     return steps.filter((s) => {
       if (scope === 'mine' && s.assignee_id !== profile?.id) return false
-      if (statusFilter === 'active' && (s.status === 'completed' || s.status === 'skipped')) return false
-      if (statusFilter === 'overdue' && !isOverdue(s.due_date, s.status)) return false
-      if (statusFilter === 'completed' && s.status !== 'completed') return false
+      if (statusSet.size > 0) {
+        const matchStatus =
+          (statusSet.has('active') && s.status !== 'completed' && s.status !== 'skipped') ||
+          (statusSet.has('overdue') && isOverdue(s.due_date, s.status)) ||
+          (statusSet.has('completed') && s.status === 'completed')
+        if (!matchStatus) return false
+      }
       if (!q) return true
       return (
         s.title.toLowerCase().includes(q) ||
@@ -81,7 +87,7 @@ export function TasksPage() {
         (s.service_case?.customer?.company_name || '').toLowerCase().includes(q)
       )
     })
-  }, [steps, scope, statusFilter, search, profile?.id])
+  }, [steps, scope, statusFilters, search, profile?.id])
 
   const myOverdue = steps.filter((s) => s.assignee_id === profile?.id && isOverdue(s.due_date, s.status)).length
   const myDueSoon = steps.filter((s) => s.assignee_id === profile?.id && isDueSoon(s.due_date, s.status)).length
@@ -105,7 +111,7 @@ export function TasksPage() {
         </div>
       </div>
 
-      <Card>
+      <Card className="relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -125,17 +131,17 @@ export function TasksPage() {
               <SelectItem value="all">Tất cả nhân sự (theo quyền)</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[145px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">Đang cần xử lý</SelectItem>
-              <SelectItem value="overdue">Quá hạn</SelectItem>
-              <SelectItem value="completed">Đã hoàn thành</SelectItem>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={statusFilters}
+            onChange={setStatusFilters}
+            allLabel="Tất cả trạng thái"
+            pluralLabel="Trạng thái"
+            options={[
+              { value: 'active', label: 'Đang cần xử lý' },
+              { value: 'overdue', label: 'Quá hạn' },
+              { value: 'completed', label: 'Đã hoàn thành' }
+            ]}
+          />
         </CardContent>
       </Card>
 

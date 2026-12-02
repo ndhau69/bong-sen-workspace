@@ -16,6 +16,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, formatDate } from '@/lib/formatters'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -45,8 +46,8 @@ export function OtherServiceDebtPage() {
   const queryClient = useQueryClient()
 
   const [search, setSearch] = useState('')
-  const [yearFilter, setYearFilter] = useState('all')
-  const [debtFilter, setDebtFilter] = useState<'all' | 'unpaid' | 'paid' | 'has_tg'>('all')
+  const [yearFilters, setYearFilters] = useState<string[]>([])
+  const [debtFilters, setDebtFilters] = useState<string[]>([])
   const [expandedSender, setExpandedSender] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ServiceCase | null>(null)
 
@@ -116,13 +117,14 @@ export function OtherServiceDebtPage() {
 
   const senderSummaries = useMemo(() => {
     const map = new Map<string, SenderDebtSummary>()
+    const yearSet = new Set(yearFilters)
 
     for (const c of cases) {
       const sender = (c.info_sender || '').trim()
       if (!sender) continue
-      if (yearFilter !== 'all') {
+      if (yearSet.size > 0) {
         const y = (c.received_date || '').slice(0, 4)
-        if (y !== yearFilter) continue
+        if (!yearSet.has(y)) continue
       }
 
       const tg = Number(c.intermediary_price) || 0
@@ -161,14 +163,19 @@ export function OtherServiceDebtPage() {
       }
       return b.totalCases - a.totalCases
     })
-  }, [cases, yearFilter])
+  }, [cases, yearFilters])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const debtSet = new Set(debtFilters)
     return senderSummaries.filter((row) => {
-      if (debtFilter === 'unpaid' && row.remainingAmount <= 0) return false
-      if (debtFilter === 'paid' && !(row.totalReceivable > 0 && row.remainingAmount === 0)) return false
-      if (debtFilter === 'has_tg' && row.totalReceivable <= 0) return false
+      if (debtSet.size > 0) {
+        const matchDebt =
+          (debtSet.has('unpaid') && row.remainingAmount > 0) ||
+          (debtSet.has('has_tg') && row.totalReceivable > 0) ||
+          (debtSet.has('paid') && row.totalReceivable > 0 && row.remainingAmount === 0)
+        if (!matchDebt) return false
+      }
       if (!q) return true
 
       const companyMatch = row.cases.some((c) =>
@@ -176,7 +183,7 @@ export function OtherServiceDebtPage() {
       )
       return row.sender.toLowerCase().includes(q) || companyMatch
     })
-  }, [senderSummaries, search, debtFilter])
+  }, [senderSummaries, search, debtFilters])
 
   const totals = useMemo(() => {
     let totalReceivable = 0
@@ -271,7 +278,7 @@ export function OtherServiceDebtPage() {
       </div>
 
       {/* Bộ lọc gọn */}
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -282,33 +289,24 @@ export function OtherServiceDebtPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Năm" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả năm</SelectItem>
-              {yearOptions.map((y) => (
-                <SelectItem key={y} value={y}>
-                  Năm {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={debtFilter}
-            onValueChange={(v) => setDebtFilter(v as 'all' | 'unpaid' | 'paid' | 'has_tg')}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả người gửi</SelectItem>
-              <SelectItem value="unpaid">Còn nợ (Còn lại &gt; 0)</SelectItem>
-              <SelectItem value="has_tg">Có phát sinh Giá TG</SelectItem>
-              <SelectItem value="paid">Đã trả đủ</SelectItem>
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={yearFilters}
+            onChange={setYearFilters}
+            allLabel="Tất cả năm"
+            pluralLabel="Năm"
+            options={yearOptions.map((y) => ({ value: y, label: `Năm ${y}` }))}
+          />
+          <MultiSelectFilter
+            values={debtFilters}
+            onChange={setDebtFilters}
+            allLabel="Tất cả người gửi"
+            pluralLabel="Công nợ"
+            options={[
+              { value: 'unpaid', label: 'Còn nợ (Còn lại > 0)' },
+              { value: 'has_tg', label: 'Có phát sinh Giá TG' },
+              { value: 'paid', label: 'Đã trả đủ' }
+            ]}
+          />
         </CardContent>
       </Card>
 

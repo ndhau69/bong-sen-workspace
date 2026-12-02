@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,7 +35,6 @@ import {
 import { toast } from 'sonner'
 import type { DvktDebtEnterprise, DvktDebtPeriod, DvktEnterpriseDebt } from '@/types/database'
 
-type DebtFilter = 'all' | 'has_debt' | 'zero_debt'
 type SortMode = 'sheet_no' | 'debt_desc' | 'name_asc'
 
 const isCarryOverPeriod = (periodKey: string) => periodKey.endsWith('_con')
@@ -201,7 +201,7 @@ export function FinancePage() {
 
   const [selectedYear, setSelectedYear] = useState<number>(currentYear)
   const [search, setSearch] = useState('')
-  const [debtFilter, setDebtFilter] = useState<DebtFilter>('all')
+  const [debtFilters, setDebtFilters] = useState<string[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('sheet_no')
   const [pageSize, setPageSize] = useState<number>(50)
   const [page, setPage] = useState(1)
@@ -327,7 +327,7 @@ export function FinancePage() {
     },
     onSuccess: (created) => {
       setPage(1)
-      setDebtFilter('all')
+      setDebtFilters([])
       setSearch('')
       setPinnedNewIds((prev) => [created.id, ...prev])
       setNewRowFocusId(created.id)
@@ -462,12 +462,17 @@ export function FinancePage() {
     const pinnedIndex = new Map<string, number>()
     pinnedNewIds.forEach((id, idx) => pinnedIndex.set(id, idx))
 
+    const debtSet = new Set(debtFilters)
     const list = enterpriseRowsWithTotals.filter((row) => {
       if (pinnedIndex.has(row.enterprise.id) || !row.enterprise.company_name.trim()) {
         return !q || (row.enterprise.sheet_no || '').toLowerCase().includes(q) || row.enterprise.company_name.toLowerCase().includes(q)
       }
-      if (debtFilter === 'has_debt' && row.totalDebt <= 0) return false
-      if (debtFilter === 'zero_debt' && row.totalDebt !== 0) return false
+      if (debtSet.size > 0) {
+        const matchDebt =
+          (debtSet.has('has_debt') && row.totalDebt > 0) ||
+          (debtSet.has('zero_debt') && row.totalDebt === 0)
+        if (!matchDebt) return false
+      }
       if (!q) return true
       return (
         (row.enterprise.sheet_no || '').toLowerCase().includes(q) ||
@@ -493,7 +498,7 @@ export function FinancePage() {
     })
 
     return sorted
-  }, [enterpriseRowsWithTotals, search, debtFilter, sortMode, pinnedNewIds])
+  }, [enterpriseRowsWithTotals, search, debtFilters, sortMode, pinnedNewIds])
 
   const grandTotals = useMemo(() => {
     let totalReceivable = 0
@@ -585,7 +590,7 @@ export function FinancePage() {
       </div>
 
       {/* Bộ lọc gọn */}
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[180px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -611,22 +616,19 @@ export function FinancePage() {
               ))}
             </SelectContent>
           </Select>
-          <Select
-            value={debtFilter}
-            onValueChange={(v) => {
-              setDebtFilter(v as DebtFilter)
+          <MultiSelectFilter
+            values={debtFilters}
+            onChange={(next) => {
+              setDebtFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả doanh nghiệp</SelectItem>
-              <SelectItem value="has_debt">Có dư nợ (&gt; 0)</SelectItem>
-              <SelectItem value="zero_debt">Hết nợ (= 0)</SelectItem>
-            </SelectContent>
-          </Select>
+            allLabel="Tất cả doanh nghiệp"
+            pluralLabel="Công nợ"
+            options={[
+              { value: 'has_debt', label: 'Có dư nợ (> 0)' },
+              { value: 'zero_debt', label: 'Hết nợ (= 0)' }
+            ]}
+          />
           <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
             <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs">
               <SelectValue />

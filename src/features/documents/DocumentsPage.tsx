@@ -22,6 +22,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatDateTime, formatFileSize } from '@/lib/formatters'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -198,8 +199,8 @@ export function DocumentsPage() {
 
   // ==================== KHO TÀI LIỆU MẪU NỘI BỘ ====================
   const [search, setSearch] = useState('')
-  const [customerFilter, setCustomerFilter] = useState('all')
-  const [folderFilter, setFolderFilter] = useState('all')
+  const [customerFilters, setCustomerFilters] = useState<string[]>([])
+  const [folderFilters, setFolderFilters] = useState<string[]>([])
 
   const [folderOpen, setFolderOpen] = useState(false)
   const [folderForm, setFolderForm] = useState({ customer_id: '', case_id: '', name: '' })
@@ -345,7 +346,7 @@ export function DocumentsPage() {
     },
     onSuccess: (folder) => {
       toast.success(`Đã xóa thư mục "${folder.name}"`)
-      if (folderFilter === folder.id) setFolderFilter('all')
+      setFolderFilters((prev) => prev.filter((id) => id !== folder.id))
       queryClient.invalidateQueries({ queryKey: ['document-folders'] })
       queryClient.invalidateQueries({ queryKey: ['all-documents'] })
       setDeleteFolderTarget(null)
@@ -395,9 +396,11 @@ export function DocumentsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const custSet = new Set(customerFilters)
+    const folderSet = new Set(folderFilters)
     return documents.filter((d) => {
-      if (customerFilter !== 'all' && d.customer_id !== customerFilter) return false
-      if (folderFilter !== 'all' && d.folder_id !== folderFilter) return false
+      if (custSet.size > 0 && !custSet.has(d.customer_id || '')) return false
+      if (folderSet.size > 0 && !folderSet.has(d.folder_id || '')) return false
       if (!q) return true
       return (
         d.file_name.toLowerCase().includes(q) ||
@@ -405,7 +408,7 @@ export function DocumentsPage() {
         (d.service_case?.case_code || '').toLowerCase().includes(q)
       )
     })
-  }, [documents, search, customerFilter, folderFilter])
+  }, [documents, search, customerFilters, folderFilters])
 
   const renderDriveTreeNode = (node: DriveTreeItem, depth = 0) => {
     const hasKids = node.children.length > 0
@@ -563,7 +566,7 @@ export function DocumentsPage() {
       </Card>
 
       {/* Bộ lọc kho nội bộ */}
-      <Card>
+      <Card className="relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -574,32 +577,20 @@ export function DocumentsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <Select value={customerFilter} onValueChange={setCustomerFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[160px] max-w-[260px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Lọc theo khách hàng" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả khách hàng</SelectItem>
-              {customers.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.company_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={folderFilter} onValueChange={setFolderFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Thư mục" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả thư mục</SelectItem>
-              {folders.map((f) => (
-                <SelectItem key={f.id} value={f.id}>
-                  {f.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={customerFilters}
+            onChange={setCustomerFilters}
+            allLabel="Tất cả khách hàng"
+            pluralLabel="Khách hàng"
+            options={customers.map((c) => ({ value: c.id, label: c.company_name }))}
+          />
+          <MultiSelectFilter
+            values={folderFilters}
+            onChange={setFolderFilters}
+            allLabel="Tất cả thư mục"
+            pluralLabel="Thư mục"
+            options={folders.map((f) => ({ value: f.id, label: f.name }))}
+          />
         </CardContent>
       </Card>
 
@@ -609,14 +600,18 @@ export function DocumentsPage() {
             <div
               key={f.id}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
-                folderFilter === f.id
+                folderFilters.includes(f.id)
                   ? 'border-primary bg-blue-50 text-primary'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
               <button
                 type="button"
-                onClick={() => setFolderFilter(folderFilter === f.id ? 'all' : f.id)}
+                onClick={() =>
+                  setFolderFilters((prev) =>
+                    prev.includes(f.id) ? prev.filter((id) => id !== f.id) : [...prev, f.id]
+                  )
+                }
                 className="inline-flex items-center gap-1.5"
               >
                 <Folder className="h-3.5 w-3.5 text-amber-500" />

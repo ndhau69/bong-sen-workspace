@@ -24,6 +24,7 @@ import { calculateCaseProfit } from './caseCalculations'
 import { CaseColumnsDialog } from './CaseColumnsDialog'
 import { CasePillManagerDialog } from './CasePillManagerDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter, type MultiSelectOption } from '@/components/common/MultiSelectFilter'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -290,12 +291,12 @@ export function CasesPage() {
   const currentYearStr = String(now.getFullYear())
 
   const [search, setSearch] = useState(searchParams.get('q') || '')
-  const [yearFilter, setYearFilter] = useState(currentYearStr)
-  const [monthFilter, setMonthFilter] = useState('all')
-  const [typeFilter, setTypeFilter] = useState('all')
-  const [filingFilter, setFilingFilter] = useState('all')
-  const [paymentFilter, setPaymentFilter] = useState('all')
-  const [senderFilter, setSenderFilter] = useState('all')
+  const [yearFilters, setYearFilters] = useState<string[]>([currentYearStr])
+  const [monthFilters, setMonthFilters] = useState<string[]>([])
+  const [typeFilters, setTypeFilters] = useState<string[]>([])
+  const [filingFilters, setFilingFilters] = useState<string[]>([])
+  const [paymentFilters, setPaymentFilters] = useState<string[]>([])
+  const [senderFilters, setSenderFilters] = useState<string[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('date_desc')
   const [pageSize, setPageSize] = useState(25)
   const [page, setPage] = useState(1)
@@ -306,6 +307,13 @@ export function CasesPage() {
   const [filingManagerOpen, setFilingManagerOpen] = useState(false)
   const [paymentManagerOpen, setPaymentManagerOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ServiceCase | null>(null)
+
+  const toggleFilingFilter = (val: string) => {
+    setFilingFilters((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    )
+    setPage(1)
+  }
 
   const [form, setForm] = useState({
     customer_id: '',
@@ -480,12 +488,18 @@ export function CasesPage() {
 
   const baseBeforeFilingFilter = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const yearSet = new Set(yearFilters)
+    const monthSet = new Set(monthFilters)
+    const typeSet = new Set(typeFilters)
+    const paySet = new Set(paymentFilters)
+    const senderSet = new Set(senderFilters)
+
     return cases.filter((c) => {
-      if (yearFilter !== 'all' || monthFilter !== 'all') {
+      if (yearSet.size > 0 || monthSet.size > 0) {
         const [y, m] = (c.received_date || '').split('-')
         if (!y || !m) return false
-        if (yearFilter !== 'all' && y !== yearFilter) return false
-        if (monthFilter !== 'all' && String(Number(m)) !== monthFilter) return false
+        if (yearSet.size > 0 && !yearSet.has(y)) return false
+        if (monthSet.size > 0 && !monthSet.has(String(Number(m)))) return false
       }
 
       const typeVal = getCaseCellValue(c, 'service_type_label')
@@ -494,10 +508,12 @@ export function CasesPage() {
       const companyVal = getCaseCellValue(c, 'company_name_display')
       const senderVal = (c.info_sender || '').trim()
 
-      if (typeFilter !== 'all' && typeVal !== typeFilter) return false
-      if (paymentFilter !== 'all' && payVal !== paymentFilter) return false
-      if (senderFilter === '__EMPTY__' && senderVal !== '') return false
-      if (senderFilter !== 'all' && senderFilter !== '__EMPTY__' && senderVal !== senderFilter) return false
+      if (typeSet.size > 0 && !typeSet.has(typeVal)) return false
+      if (paySet.size > 0 && !paySet.has(payVal)) return false
+      if (senderSet.size > 0) {
+        const matchSender = senderVal === '' ? senderSet.has('__EMPTY__') : senderSet.has(senderVal)
+        if (!matchSender) return false
+      }
       if (!q) return true
 
       const customMatch = Object.values(c.custom_fields || {}).some((v) =>
@@ -514,7 +530,7 @@ export function CasesPage() {
         customMatch
       )
     })
-  }, [cases, search, yearFilter, monthFilter, typeFilter, paymentFilter, senderFilter])
+  }, [cases, search, yearFilters, monthFilters, typeFilters, paymentFilters, senderFilters])
 
   const filingSummary = useMemo(() => {
     const counts = new Map<string, number>()
@@ -531,12 +547,15 @@ export function CasesPage() {
   }, [baseBeforeFilingFilter])
 
   const filtered = useMemo(() => {
-    const list = baseBeforeFilingFilter.filter((c) => {
-      const filingVal = getCaseCellValue(c, 'filing_status').trim()
-      if (filingFilter === UNFILLED_FILING) return filingVal === ''
-      if (filingFilter !== 'all' && filingVal !== filingFilter) return false
-      return true
-    })
+    const selectedSet = new Set(filingFilters)
+    const list =
+      selectedSet.size === 0
+        ? baseBeforeFilingFilter
+        : baseBeforeFilingFilter.filter((c) => {
+            const filingVal = getCaseCellValue(c, 'filing_status').trim()
+            if (!filingVal) return selectedSet.has(UNFILLED_FILING)
+            return selectedSet.has(filingVal)
+          })
 
     if (sortMode === 'date_desc') {
       return [...list].sort((a, b) => {
@@ -549,7 +568,7 @@ export function CasesPage() {
       return [...list].sort((a, b) => (Number(b.profit_amount) || 0) - (Number(a.profit_amount) || 0))
     }
     return [...list].sort((a, b) => (b.row_order || 0) - (a.row_order || 0))
-  }, [baseBeforeFilingFilter, filingFilter, sortMode])
+  }, [baseBeforeFilingFilter, filingFilters, sortMode])
 
   const summary = useMemo(() => {
     let totalIntermediary = 0
@@ -826,11 +845,11 @@ export function CasesPage() {
             <button
               type="button"
               onClick={() => {
-                setFilingFilter('all')
+                setFilingFilters([])
                 setPage(1)
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                filingFilter === 'all'
+                filingFilters.length === 0
                   ? 'border-primary bg-primary text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
@@ -841,15 +860,12 @@ export function CasesPage() {
 
             {activeFilings.map((st) => {
               const count = filingSummary.counts.get(st.label) || 0
-              const isSelected = filingFilter === st.label
+              const isSelected = filingFilters.includes(st.label)
               return (
                 <button
                   key={st.id}
                   type="button"
-                  onClick={() => {
-                    setFilingFilter(isSelected ? 'all' : st.label)
-                    setPage(1)
-                  }}
+                  onClick={() => toggleFilingFilter(st.label)}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
                     isSelected
                       ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1 dark:ring-offset-slate-900'
@@ -865,12 +881,9 @@ export function CasesPage() {
 
             <button
               type="button"
-              onClick={() => {
-                setFilingFilter(filingFilter === UNFILLED_FILING ? 'all' : UNFILLED_FILING)
-                setPage(1)
-              }}
+              onClick={() => toggleFilingFilter(UNFILLED_FILING)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                filingFilter === UNFILLED_FILING
+                filingFilters.includes(UNFILLED_FILING)
                   ? 'border-slate-900 bg-slate-800 text-white'
                   : 'border-dashed border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
               }`}
@@ -883,7 +896,7 @@ export function CasesPage() {
       )}
 
       {/* Bộ lọc gọn */}
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[140px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -897,137 +910,102 @@ export function CasesPage() {
               }}
             />
           </div>
-          <Select
-            value={yearFilter}
-            onValueChange={(v) => {
-              setYearFilter(v)
+          <MultiSelectFilter
+            values={yearFilters}
+            onChange={(next) => {
+              setYearFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
-              <SelectValue placeholder="Năm" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả năm</SelectItem>
-              {yearOptions.map((y) => (
-                <SelectItem key={y} value={y}>
-                  Năm {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={monthFilter}
-            onValueChange={(v) => {
-              setMonthFilter(v)
+            allLabel="Tất cả năm"
+            pluralLabel="Năm"
+            options={yearOptions.map((y) => ({ value: y, label: `Năm ${y}` }))}
+          />
+          <MultiSelectFilter
+            values={monthFilters}
+            onChange={(next) => {
+              setMonthFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
-              <SelectValue placeholder="Tháng" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả tháng</SelectItem>
-              {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((m) => (
-                <SelectItem key={m} value={m}>
-                  Tháng {m}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={typeFilter}
-            onValueChange={(v) => {
-              setTypeFilter(v)
+            allLabel="Tất cả tháng"
+            pluralLabel="Tháng"
+            options={Array.from({ length: 12 }, (_, i) => String(i + 1)).map((m) => ({
+              value: m,
+              label: `Tháng ${m}`
+            }))}
+          />
+          <MultiSelectFilter
+            values={typeFilters}
+            onChange={(next) => {
+              setTypeFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
-              <SelectValue placeholder="Loại dịch vụ" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả loại dịch vụ</SelectItem>
-              {activeTypes.map((t) => (
-                <SelectItem key={t.id} value={t.label}>
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: t.bg_color, color: t.text_color }}
-                  >
-                    {t.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={filingFilter}
-            onValueChange={(v) => {
-              setFilingFilter(v)
+            allLabel="Tất cả loại dịch vụ"
+            pluralLabel="Loại DV"
+            options={activeTypes.map((t) => ({
+              value: t.label,
+              label: t.label,
+              badgeBg: t.bg_color,
+              badgeText: t.text_color
+            }))}
+          />
+          <MultiSelectFilter
+            values={filingFilters}
+            onChange={(next) => {
+              setFilingFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
-              <SelectValue placeholder="Trạng thái" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-              <SelectItem value={UNFILLED_FILING}>Chưa điền</SelectItem>
-              {activeFilings.map((f) => (
-                <SelectItem key={f.id} value={f.label}>
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: f.bg_color, color: f.text_color }}
-                  >
-                    {f.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={paymentFilter}
-            onValueChange={(v) => {
-              setPaymentFilter(v)
+            allLabel="Tất cả trạng thái"
+            pluralLabel="Trạng thái"
+            totalCount={filingSummary.total}
+            options={(() => {
+              const opts: MultiSelectOption[] = [
+                {
+                  value: UNFILLED_FILING,
+                  label: 'Chưa điền',
+                  count: filingSummary.unfilled,
+                  muted: true
+                },
+                ...activeFilings.map((f) => ({
+                  value: f.label,
+                  label: f.label,
+                  badgeBg: f.bg_color,
+                  badgeText: f.text_color,
+                  count: filingSummary.counts.get(f.label) || 0
+                }))
+              ]
+              return opts
+            })()}
+          />
+          <MultiSelectFilter
+            values={paymentFilters}
+            onChange={(next) => {
+              setPaymentFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
-              <SelectValue placeholder="TTTT" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả TTTT</SelectItem>
-              {activePayments.map((p) => (
-                <SelectItem key={p.id} value={p.label}>
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: p.bg_color, color: p.text_color }}
-                  >
-                    {p.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={senderFilter}
-            onValueChange={(v) => {
-              setSenderFilter(v)
+            allLabel="Tất cả TTTT"
+            pluralLabel="TTTT"
+            options={activePayments.map((p) => ({
+              value: p.label,
+              label: p.label,
+              badgeBg: p.bg_color,
+              badgeText: p.text_color
+            }))}
+          />
+          <MultiSelectFilter
+            values={senderFilters}
+            onChange={(next) => {
+              setSenderFilters(next)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
-              <SelectValue placeholder="Người gửi" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả người gửi</SelectItem>
-              {senderOptions.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-              {hasEmptySender && <SelectItem value="__EMPTY__">(Chưa có người gửi)</SelectItem>}
-            </SelectContent>
-          </Select>
+            allLabel="Tất cả người gửi"
+            pluralLabel="Người gửi"
+            options={[
+              ...senderOptions.map((s) => ({ value: s, label: s })),
+              ...(hasEmptySender
+                ? [{ value: '__EMPTY__', label: '(Chưa có người gửi)', muted: true }]
+                : [])
+            ]}
+          />
           <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
             <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
               <SelectValue />

@@ -18,6 +18,7 @@ import { formatDate, formatCurrency } from '@/lib/formatters'
 import { CksPillManagerDialog } from './CksPillManagerDialog'
 import { CksColumnsDialog } from './CksColumnsDialog'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -202,9 +203,9 @@ export function CksReconciliationPage() {
   const queryClient = useQueryClient()
 
   const [search, setSearch] = useState('')
-  const [monthFilter, setMonthFilter] = useState('all')
-  const [serviceFilter, setServiceFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [monthFilters, setMonthFilters] = useState<string[]>([])
+  const [serviceFilters, setServiceFilters] = useState<string[]>([])
+  const [statusFilters, setStatusFilters] = useState<string[]>([])
 
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
   const [serviceDialogOpen, setServiceDialogOpen] = useState(false)
@@ -289,10 +290,13 @@ export function CksReconciliationPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const monthSet = new Set(monthFilters)
+    const serviceSet = new Set(serviceFilters)
+    const statusSet = new Set(statusFilters)
     return records.filter((r) => {
-      if (monthFilter !== 'all' && (r.billing_month || '') !== monthFilter) return false
-      if (serviceFilter !== 'all' && (r.service_name || '') !== serviceFilter) return false
-      if (statusFilter !== 'all' && (r.status || '') !== statusFilter) return false
+      if (monthSet.size > 0 && !monthSet.has(r.billing_month || '')) return false
+      if (serviceSet.size > 0 && !serviceSet.has(r.service_name || '')) return false
+      if (statusSet.size > 0 && !statusSet.has(r.status || '')) return false
       if (!q) return true
       const customMatch = Object.values(r.custom_fields || {}).some((v) =>
         String(v || '').toLowerCase().includes(q)
@@ -305,7 +309,7 @@ export function CksReconciliationPage() {
         customMatch
       )
     })
-  }, [records, monthFilter, serviceFilter, statusFilter, search])
+  }, [records, monthFilters, serviceFilters, statusFilters, search])
 
   const summary = useMemo(() => {
     let totalAmount = 0
@@ -332,7 +336,7 @@ export function CksReconciliationPage() {
     mutationFn: async () => {
       const currentMonth = String(new Date().getMonth() + 1)
       const { error } = await supabase.from('cks_reconciliation_records').insert({
-        billing_month: monthFilter !== 'all' ? monthFilter : currentMonth,
+        billing_month: monthFilters.length === 1 ? monthFilters[0] : currentMonth,
         service_name: activeServices[0]?.label || null,
         status: activeStatuses[1]?.label || activeStatuses[0]?.label || null,
         amount: 0,
@@ -500,7 +504,7 @@ export function CksReconciliationPage() {
       </div>
 
       {/* Bộ lọc */}
-      <Card className="shrink-0">
+      <Card className="shrink-0 relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -511,55 +515,37 @@ export function CksReconciliationPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <Select value={monthFilter} onValueChange={setMonthFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[120px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Tháng" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả tháng</SelectItem>
-              {distinctMonths.map((m) => (
-                <SelectItem key={m} value={m}>
-                  Tháng {m}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={serviceFilter} onValueChange={setServiceFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[135px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Dịch vụ" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả dịch vụ</SelectItem>
-              {activeServices.map((s) => (
-                <SelectItem key={s.id} value={s.label}>
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: s.bg_color, color: s.text_color }}
-                  >
-                    {s.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-7 w-full sm:w-auto min-w-[140px] whitespace-nowrap gap-1.5 text-xs">
-              <SelectValue placeholder="Trạng thái" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả trạng thái</SelectItem>
-              {activeStatuses.map((s) => (
-                <SelectItem key={s.id} value={s.label}>
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    style={{ backgroundColor: s.bg_color, color: s.text_color }}
-                  >
-                    {s.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <MultiSelectFilter
+            values={monthFilters}
+            onChange={setMonthFilters}
+            allLabel="Tất cả tháng"
+            pluralLabel="Tháng"
+            options={distinctMonths.map((m) => ({ value: m, label: `Tháng ${m}` }))}
+          />
+          <MultiSelectFilter
+            values={serviceFilters}
+            onChange={setServiceFilters}
+            allLabel="Tất cả dịch vụ"
+            pluralLabel="Dịch vụ"
+            options={activeServices.map((s) => ({
+              value: s.label,
+              label: s.label,
+              badgeBg: s.bg_color,
+              badgeText: s.text_color
+            }))}
+          />
+          <MultiSelectFilter
+            values={statusFilters}
+            onChange={setStatusFilters}
+            allLabel="Tất cả trạng thái"
+            pluralLabel="Trạng thái"
+            options={activeStatuses.map((s) => ({
+              value: s.label,
+              label: s.label,
+              badgeBg: s.bg_color,
+              badgeText: s.text_color
+            }))}
+          />
         </CardContent>
       </Card>
 
