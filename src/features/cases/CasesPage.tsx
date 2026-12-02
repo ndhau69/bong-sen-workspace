@@ -53,6 +53,7 @@ import type {
 } from '@/types/database'
 
 const EMPTY_SELECT = '__EMPTY__'
+const UNFILLED_FILING = '__UNFILLED__'
 
 const SYSTEM_CASE_KEYS = new Set([
   'service_type_label',
@@ -477,9 +478,9 @@ export function CasesPage() {
     }
   }, [cases])
 
-  const filtered = useMemo(() => {
+  const baseBeforeFilingFilter = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const list = cases.filter((c) => {
+    return cases.filter((c) => {
       if (yearFilter !== 'all' || monthFilter !== 'all') {
         const [y, m] = (c.received_date || '').split('-')
         if (!y || !m) return false
@@ -494,7 +495,6 @@ export function CasesPage() {
       const senderVal = (c.info_sender || '').trim()
 
       if (typeFilter !== 'all' && typeVal !== typeFilter) return false
-      if (filingFilter !== 'all' && filingVal !== filingFilter) return false
       if (paymentFilter !== 'all' && payVal !== paymentFilter) return false
       if (senderFilter === '__EMPTY__' && senderVal !== '') return false
       if (senderFilter !== 'all' && senderFilter !== '__EMPTY__' && senderVal !== senderFilter) return false
@@ -514,6 +514,29 @@ export function CasesPage() {
         customMatch
       )
     })
+  }, [cases, search, yearFilter, monthFilter, typeFilter, paymentFilter, senderFilter])
+
+  const filingSummary = useMemo(() => {
+    const counts = new Map<string, number>()
+    let unfilled = 0
+    for (const c of baseBeforeFilingFilter) {
+      const val = getCaseCellValue(c, 'filing_status').trim()
+      if (!val) {
+        unfilled += 1
+      } else {
+        counts.set(val, (counts.get(val) || 0) + 1)
+      }
+    }
+    return { total: baseBeforeFilingFilter.length, counts, unfilled }
+  }, [baseBeforeFilingFilter])
+
+  const filtered = useMemo(() => {
+    const list = baseBeforeFilingFilter.filter((c) => {
+      const filingVal = getCaseCellValue(c, 'filing_status').trim()
+      if (filingFilter === UNFILLED_FILING) return filingVal === ''
+      if (filingFilter !== 'all' && filingVal !== filingFilter) return false
+      return true
+    })
 
     if (sortMode === 'date_desc') {
       return [...list].sort((a, b) => {
@@ -526,7 +549,7 @@ export function CasesPage() {
       return [...list].sort((a, b) => (Number(b.profit_amount) || 0) - (Number(a.profit_amount) || 0))
     }
     return [...list].sort((a, b) => (b.row_order || 0) - (a.row_order || 0))
-  }, [cases, search, yearFilter, monthFilter, typeFilter, filingFilter, paymentFilter, senderFilter, sortMode])
+  }, [baseBeforeFilingFilter, filingFilter, sortMode])
 
   const summary = useMemo(() => {
     let totalIntermediary = 0
@@ -796,6 +819,69 @@ export function CasesPage() {
         </Card>
       </div>
 
+      {/* Thanh thống kê nhanh theo Trạng thái xử lý */}
+      {activeFilings.length > 0 && (
+        <Card className="shrink-0">
+          <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setFilingFilter('all')
+                setPage(1)
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                filingFilter === 'all'
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span>Tất cả</span>
+              <span className="font-bold">{filingSummary.total}</span>
+            </button>
+
+            {activeFilings.map((st) => {
+              const count = filingSummary.counts.get(st.label) || 0
+              const isSelected = filingFilter === st.label
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setFilingFilter(isSelected ? 'all' : st.label)
+                    setPage(1)
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                    isSelected
+                      ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1 dark:ring-offset-slate-900'
+                      : 'opacity-90 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: st.bg_color, color: st.text_color }}
+                >
+                  <span>{st.label}</span>
+                  <span className="font-bold">({count})</span>
+                </button>
+              )
+            })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setFilingFilter(filingFilter === UNFILLED_FILING ? 'all' : UNFILLED_FILING)
+                setPage(1)
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                filingFilter === UNFILLED_FILING
+                  ? 'border-slate-900 bg-slate-800 text-white'
+                  : 'border-dashed border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <span>Chưa điền</span>
+              <span className="font-bold">({filingSummary.unfilled})</span>
+            </button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Bộ lọc gọn */}
       <Card className="shrink-0">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
@@ -885,6 +971,7 @@ export function CasesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tất cả trạng thái</SelectItem>
+              <SelectItem value={UNFILLED_FILING}>Chưa điền</SelectItem>
               {activeFilings.map((f) => (
                 <SelectItem key={f.id} value={f.label}>
                   <span

@@ -67,6 +67,7 @@ export function CasePillManagerDialog({
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: [queryKey] })
     queryClient.invalidateQueries({ queryKey: ['service-cases'] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard-cases'] })
   }
 
   const createMutation = useMutation({
