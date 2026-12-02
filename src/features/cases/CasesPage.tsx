@@ -294,6 +294,7 @@ export function CasesPage() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [filingFilter, setFilingFilter] = useState('all')
   const [paymentFilter, setPaymentFilter] = useState('all')
+  const [senderFilter, setSenderFilter] = useState('all')
   const [sortMode, setSortMode] = useState<SortMode>('date_desc')
   const [pageSize, setPageSize] = useState(25)
   const [page, setPage] = useState(1)
@@ -462,6 +463,20 @@ export function CasesPage() {
     return Array.from(s).sort((a, b) => Number(b) - Number(a))
   }, [cases, currentYearStr])
 
+  const { senderOptions, hasEmptySender } = useMemo(() => {
+    const s = new Set<string>()
+    let hasEmpty = false
+    for (const c of cases) {
+      const v = (c.info_sender || '').trim()
+      if (v) s.add(v)
+      else hasEmpty = true
+    }
+    return {
+      senderOptions: Array.from(s).sort((a, b) => a.localeCompare(b, 'vi')),
+      hasEmptySender: hasEmpty
+    }
+  }, [cases])
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     const list = cases.filter((c) => {
@@ -476,10 +491,13 @@ export function CasesPage() {
       const filingVal = getCaseCellValue(c, 'filing_status')
       const payVal = getCaseCellValue(c, 'payment_status')
       const companyVal = getCaseCellValue(c, 'company_name_display')
+      const senderVal = (c.info_sender || '').trim()
 
       if (typeFilter !== 'all' && typeVal !== typeFilter) return false
       if (filingFilter !== 'all' && filingVal !== filingFilter) return false
       if (paymentFilter !== 'all' && payVal !== paymentFilter) return false
+      if (senderFilter === '__EMPTY__' && senderVal !== '') return false
+      if (senderFilter !== 'all' && senderFilter !== '__EMPTY__' && senderVal !== senderFilter) return false
       if (!q) return true
 
       const customMatch = Object.values(c.custom_fields || {}).some((v) =>
@@ -490,7 +508,7 @@ export function CasesPage() {
         typeVal.toLowerCase().includes(q) ||
         companyVal.toLowerCase().includes(q) ||
         filingVal.toLowerCase().includes(q) ||
-        (c.info_sender || '').toLowerCase().includes(q) ||
+        senderVal.toLowerCase().includes(q) ||
         (c.assigned_staff?.full_name || '').toLowerCase().includes(q) ||
         (c.notes || '').toLowerCase().includes(q) ||
         customMatch
@@ -508,7 +526,7 @@ export function CasesPage() {
       return [...list].sort((a, b) => (Number(b.profit_amount) || 0) - (Number(a.profit_amount) || 0))
     }
     return [...list].sort((a, b) => (b.row_order || 0) - (a.row_order || 0))
-  }, [cases, search, yearFilter, monthFilter, typeFilter, filingFilter, paymentFilter, sortMode])
+  }, [cases, search, yearFilter, monthFilter, typeFilter, filingFilter, paymentFilter, senderFilter, sortMode])
 
   const summary = useMemo(() => {
     let totalIntermediary = 0
@@ -692,8 +710,8 @@ export function CasesPage() {
   )
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900">Quản lý Hồ sơ dịch vụ</h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -739,7 +757,7 @@ export function CasesPage() {
       </div>
 
       {/* KPI tổng hợp */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2">
         <Card>
           <CardContent className="px-3 py-2 flex items-center justify-between">
             <div>
@@ -779,9 +797,9 @@ export function CasesPage() {
       </div>
 
       {/* Bộ lọc gọn */}
-      <Card>
-        <CardContent className="px-2.5 py-1.5 flex flex-wrap lg:flex-nowrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[160px]">
+      <Card className="shrink-0">
+        <CardContent className="px-2.5 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[140px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm công ty, loại DV, người gửi, ghi chú..."
@@ -903,6 +921,26 @@ export function CasesPage() {
               ))}
             </SelectContent>
           </Select>
+          <Select
+            value={senderFilter}
+            onValueChange={(v) => {
+              setSenderFilter(v)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
+              <SelectValue placeholder="Người gửi" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả người gửi</SelectItem>
+              {senderOptions.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+              {hasEmptySender && <SelectItem value="__EMPTY__">(Chưa có người gửi)</SelectItem>}
+            </SelectContent>
+          </Select>
           <Select value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
             <SelectTrigger className="h-7 w-full sm:w-auto whitespace-nowrap gap-1.5 text-xs shrink-0">
               <SelectValue />
@@ -917,8 +955,8 @@ export function CasesPage() {
       </Card>
 
       {/* Bảng Hồ sơ dịch vụ */}
-      <Card>
-        <CardHeader className="py-1.5 px-3 flex flex-row flex-wrap items-center justify-between gap-2">
+      <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Danh sách hồ sơ dịch vụ ({filtered.length})
           </CardTitle>
@@ -943,11 +981,13 @@ export function CasesPage() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-y border-slate-200 text-[10px] text-slate-600 uppercase">
+        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+          <table className="w-full text-left border-separate border-spacing-0">
+            <thead className="text-[10px] text-slate-600 uppercase">
               <tr>
-                <th className="px-1 py-1.5 text-center whitespace-nowrap font-semibold">Thao tác</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-1 py-1.5 text-center whitespace-nowrap font-semibold">
+                  Thao tác
+                </th>
                 {visibleColumns.map((col) => {
                   const hasGear =
                     canCreate &&
@@ -957,7 +997,7 @@ export function CasesPage() {
                   return (
                     <th
                       key={col.id}
-                      className={`px-1 py-1.5 whitespace-nowrap font-semibold ${
+                      className={`sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-1 py-1.5 whitespace-nowrap font-semibold ${
                         col.field_type === 'currency' ? 'text-right' : ''
                       }`}
                     >
@@ -983,7 +1023,7 @@ export function CasesPage() {
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[9px] leading-tight">
+            <tbody className="text-[9px] leading-tight [&_td]:border-b [&_td]:border-slate-100 dark:[&_td]:border-slate-800 [&_tr:last-child_td]:border-b-0">
               {isLoading ? (
                 <tr>
                   <td
@@ -1236,33 +1276,32 @@ export function CasesPage() {
               )}
             </tbody>
           </table>
-
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 text-xs text-slate-500">
-              <span>
-                Trang {safePage} / {totalPages} (tổng {filtered.length} hồ sơ)
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
         </CardContent>
+        {totalPages > 1 && (
+          <div className="shrink-0 flex items-center justify-between px-4 py-2 border-t border-slate-100 text-xs text-slate-500">
+            <span>
+              Trang {safePage} / {totalPages} (tổng {filtered.length} hồ sơ)
+            </span>
+            <div className="flex gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Dialog Tiếp nhận hồ sơ mới */}

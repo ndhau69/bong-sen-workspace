@@ -396,8 +396,8 @@ export function TaxReportsPage() {
   const activePicOptions = picOptions.filter((p) => p.is_active)
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FileCheck2 className="h-5 w-5 text-primary" />
@@ -425,7 +425,7 @@ export function TaxReportsPage() {
 
       {/* Thanh thống kê tiến độ theo cột đang chọn */}
       {statusColumns.length > 0 && (
-        <Card>
+        <Card className="shrink-0">
           <CardContent className="px-2.5 py-2 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
@@ -513,7 +513,7 @@ export function TaxReportsPage() {
       )}
 
       {/* Bộ lọc tìm kiếm */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -579,8 +579,8 @@ export function TaxReportsPage() {
       </Card>
 
       {/* Bảng Tracking */}
-      <Card>
-        <CardHeader className="py-1.5 px-3 flex flex-row flex-wrap items-center justify-between gap-2">
+      <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Danh sách tracking ({filtered.length} doanh nghiệp đang hoạt động)
           </CardTitle>
@@ -605,20 +605,20 @@ export function TaxReportsPage() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 border-y border-slate-200 text-xs text-slate-600 uppercase">
+        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+          <table className="w-full text-sm text-left border-separate border-spacing-0">
+            <thead className="text-xs text-slate-600 uppercase">
               <tr>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">No.</th>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">Doanh nghiệp</th>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">Số định danh</th>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">MST</th>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">PIC</th>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">Trạng thái</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">No.</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Doanh nghiệp</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Số định danh</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">MST</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">PIC</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Trạng thái</th>
                 {visibleColumns.map((col) => (
                   <th
                     key={col.id}
-                    className="px-2 py-1.5 whitespace-nowrap font-semibold bg-blue-50/50 border-l border-slate-200"
+                    className="sticky top-0 z-20 px-2 py-1.5 whitespace-nowrap font-semibold bg-blue-50 border-b border-l border-slate-200"
                   >
                     <div className="inline-flex items-center gap-1.5">
                       <span>{col.label}</span>
@@ -635,12 +635,12 @@ export function TaxReportsPage() {
                     </div>
                   </th>
                 ))}
-                <th className="px-2 py-1.5 text-center whitespace-nowrap font-semibold border-l border-slate-200">
+                <th className="sticky top-0 z-20 bg-slate-50 px-2 py-1.5 text-center whitespace-nowrap font-semibold border-b border-l border-slate-200">
                   Thao tác
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[9px] leading-tight">
+            <tbody className="text-[9px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {loadingCustomers ? (
                 <tr>
                   <td
@@ -839,33 +839,32 @@ export function TaxReportsPage() {
               )}
             </tbody>
           </table>
-
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
-              <span>
-                Trang {safePage} / {totalPages} (tổng {filtered.length} doanh nghiệp)
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
         </CardContent>
+        {totalPages > 1 && (
+          <div className="shrink-0 flex items-center justify-between px-4 py-2 border-t border-slate-100 text-xs text-slate-500">
+            <span>
+              Trang {safePage} / {totalPages} (tổng {filtered.length} doanh nghiệp)
+            </span>
+            <div className="flex gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       <TaxColumnsDialog

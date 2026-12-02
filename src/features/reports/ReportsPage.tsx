@@ -182,8 +182,8 @@ export function ReportsPage() {
   })
 
   return (
-    <div className="space-y-2">
-      <div>
+    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
+      <div className="shrink-0">
         <h1 className="text-xl font-bold text-slate-900">Báo cáo &amp; Thống kê (Xuất Excel)</h1>
         <p className="text-xs text-slate-500 mt-0.5">
           Truy xuất báo cáo trực tiếp từ cơ sở dữ liệu theo khoảng thời gian, nhân viên, dịch vụ và trạng thái.
@@ -191,7 +191,7 @@ export function ReportsPage() {
       </div>
 
       {/* Bộ lọc */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <Input
             type="date"
@@ -249,8 +249,8 @@ export function ReportsPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="summary">
-        <TabsList>
+      <Tabs defaultValue="summary" className="flex flex-col flex-1 min-h-0">
+        <TabsList className="shrink-0 w-fit">
           <TabsTrigger value="summary">Tổng hợp hồ sơ</TabsTrigger>
           <TabsTrigger value="progress">Tiến độ xử lý</TabsTrigger>
           <TabsTrigger value="overdue">Hồ sơ quá hạn ({overdueCases.length})</TabsTrigger>
@@ -259,9 +259,9 @@ export function ReportsPage() {
           <TabsTrigger value="customers">Lịch sử tiếp nhận KH</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="summary">
-          <Card>
-            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+        <TabsContent value="summary" className="data-[state=active]:flex data-[state=active]:flex-col flex-1 min-h-0 mt-2">
+          <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold">Tổng hợp hồ sơ ({filteredCases.length})</CardTitle>
               <Button
                 size="sm"
@@ -285,20 +285,20 @@ export function ReportsPage() {
                 <Download className="h-4 w-4" /> Xuất Excel
               </Button>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+            <CardContent className="p-0 max-h-[65vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+              <table className="w-full text-xs text-left border-separate border-spacing-0">
+                <thead className="text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-2.5">Mã HS</th>
-                    <th className="px-4 py-2.5">Khách hàng</th>
-                    <th className="px-4 py-2.5">Dịch vụ</th>
-                    <th className="px-4 py-2.5">Phụ trách</th>
-                    <th className="px-4 py-2.5">Ngày nhận</th>
-                    <th className="px-4 py-2.5">Trạng thái</th>
-                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Mã HS</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Khách hàng</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Dịch vụ</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Phụ trách</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Ngày nhận</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Trạng thái</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
                   {filteredCases.map((c) => (
                     <tr key={c.id}>
                       <td className="px-4 py-2.5 font-semibold text-primary">{c.case_code}</td>
@@ -326,9 +326,9 @@ export function ReportsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="progress">
-          <Card>
-            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+        <TabsContent value="progress" className="data-[state=active]:flex data-[state=active]:flex-col flex-1 min-h-0 mt-2">
+          <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold">Tiến độ xử lý từng hồ sơ</CardTitle>
               <Button
                 size="sm"
@@ -351,18 +351,18 @@ export function ReportsPage() {
                 <Download className="h-4 w-4" /> Xuất Excel
               </Button>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+            <CardContent className="p-0 max-h-[65vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+              <table className="w-full text-xs text-left border-separate border-spacing-0">
+                <thead className="text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-2.5">Mã HS</th>
-                    <th className="px-4 py-2.5">Thủ tục</th>
-                    <th className="px-4 py-2.5">Số bước xong</th>
-                    <th className="px-4 py-2.5">Tiến độ</th>
-                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Mã HS</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Thủ tục</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Số bước xong</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Tiến độ</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
                   {filteredCases.map((c) => {
                     const pr = progressByCase.get(c.id) || { done: 0, total: 0 }
                     const pct = pr.total ? Math.round((pr.done / pr.total) * 100) : 0
@@ -394,9 +394,9 @@ export function ReportsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="overdue">
-          <Card>
-            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+        <TabsContent value="overdue" className="data-[state=active]:flex data-[state=active]:flex-col flex-1 min-h-0 mt-2">
+          <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold text-red-700">Hồ sơ quá hạn ({overdueCases.length})</CardTitle>
               <Button
                 size="sm"
@@ -417,19 +417,19 @@ export function ReportsPage() {
                 <Download className="h-4 w-4" /> Xuất Excel
               </Button>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+            <CardContent className="p-0 max-h-[65vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+              <table className="w-full text-xs text-left border-separate border-spacing-0">
+                <thead className="text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-2.5">Mã HS</th>
-                    <th className="px-4 py-2.5">Khách hàng</th>
-                    <th className="px-4 py-2.5">Phụ trách</th>
-                    <th className="px-4 py-2.5">Deadline</th>
-                    <th className="px-4 py-2.5">Trạng thái</th>
-                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Mã HS</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Khách hàng</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Phụ trách</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Deadline</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Trạng thái</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
                   {overdueCases.map((c) => (
                     <tr key={c.id}>
                       <td className="px-4 py-2.5 font-semibold text-red-600">{c.case_code}</td>
@@ -456,9 +456,9 @@ export function ReportsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="staff">
-          <Card>
-            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+        <TabsContent value="staff" className="data-[state=active]:flex data-[state=active]:flex-col flex-1 min-h-0 mt-2">
+          <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold">Hiệu suất nhân viên</CardTitle>
               <Button
                 size="sm"
@@ -479,18 +479,18 @@ export function ReportsPage() {
                 <Download className="h-4 w-4" /> Xuất Excel
               </Button>
             </CardHeader>
-            <CardContent className="p-0">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+            <CardContent className="p-0 max-h-[65vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+              <table className="w-full text-xs text-left border-separate border-spacing-0">
+                <thead className="text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-2.5">Nhân viên</th>
-                    <th className="px-4 py-2.5 text-center">Tổng hồ sơ</th>
-                    <th className="px-4 py-2.5 text-center">Hoàn thành</th>
-                    <th className="px-4 py-2.5 text-center">Quá hạn</th>
-                    <th className="px-4 py-2.5 text-center">Tỷ lệ</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Nhân viên</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-center">Tổng hồ sơ</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-center">Hoàn thành</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-center">Quá hạn</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-center">Tỷ lệ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
                   {staffPerformance.map((s) => (
                     <tr key={s.name}>
                       <td className="px-4 py-2.5 font-medium">{s.name}</td>
@@ -509,9 +509,9 @@ export function ReportsPage() {
         </TabsContent>
 
         {canViewFinance && (
-          <TabsContent value="finance">
-            <Card>
-              <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+          <TabsContent value="finance" className="data-[state=active]:flex data-[state=active]:flex-col flex-1 min-h-0 mt-2">
+            <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
                 <CardTitle className="text-xs font-semibold">Doanh thu &amp; Công nợ</CardTitle>
                 <Button
                   size="sm"
@@ -533,19 +533,19 @@ export function ReportsPage() {
                   <Download className="h-4 w-4" /> Xuất Excel
                 </Button>
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+              <CardContent className="p-0 max-h-[65vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+                <table className="w-full text-xs text-left border-separate border-spacing-0">
+                  <thead className="text-slate-500 uppercase">
                     <tr>
-                      <th className="px-4 py-2.5">Mã HS</th>
-                      <th className="px-4 py-2.5">Khách hàng</th>
-                      <th className="px-4 py-2.5 text-right">Hợp đồng</th>
-                      <th className="px-4 py-2.5 text-right">Đã thu</th>
-                      <th className="px-4 py-2.5 text-right">Công nợ</th>
-                      <th className="px-2 py-2.5 text-center w-12">Xóa</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Mã HS</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Khách hàng</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-right">Hợp đồng</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-right">Đã thu</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-right">Công nợ</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-2.5 text-center w-12">Xóa</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
                     {filteredCases.map((c) => (
                       <tr key={c.id}>
                         <td className="px-4 py-2.5 font-semibold text-primary">{c.case_code}</td>
@@ -577,9 +577,9 @@ export function ReportsPage() {
           </TabsContent>
         )}
 
-        <TabsContent value="customers">
-          <Card>
-            <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+        <TabsContent value="customers" className="data-[state=active]:flex data-[state=active]:flex-col flex-1 min-h-0 mt-2">
+          <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
               <CardTitle className="text-xs font-semibold">Lịch sử tiếp nhận khách hàng ({customers.length})</CardTitle>
               <Button
                 size="sm"
@@ -601,20 +601,20 @@ export function ReportsPage() {
                 <Download className="h-4 w-4" /> Xuất Excel
               </Button>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+            <CardContent className="p-0 max-h-[65vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+              <table className="w-full text-xs text-left border-separate border-spacing-0">
+                <thead className="text-slate-500 uppercase">
                   <tr>
-                    <th className="px-4 py-2.5">Mã KH</th>
-                    <th className="px-4 py-2.5">Doanh nghiệp</th>
-                    <th className="px-4 py-2.5">MST</th>
-                    <th className="px-4 py-2.5">Loại hình</th>
-                    <th className="px-4 py-2.5">Phụ trách</th>
-                    <th className="px-4 py-2.5">Ngày tạo</th>
-                    <th className="px-2 py-2.5 text-center w-12">Xóa</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Mã KH</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Doanh nghiệp</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">MST</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Loại hình</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Phụ trách</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-2.5">Ngày tạo</th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-2.5 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
                   {customers.map((c) => (
                     <tr key={c.id}>
                       <td className="px-4 py-2.5 font-semibold">{c.customer_code}</td>

@@ -421,8 +421,8 @@ export function CksReconciliationPage() {
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <ReceiptText className="h-5 w-5 text-primary" />
@@ -464,7 +464,7 @@ export function CksReconciliationPage() {
       </div>
 
       {/* KPI tổng hợp đối soát */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2">
         <Card>
           <CardContent className="px-3 py-2 flex items-center justify-between">
             <div>
@@ -500,7 +500,7 @@ export function CksReconciliationPage() {
       </div>
 
       {/* Bộ lọc */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -564,22 +564,22 @@ export function CksReconciliationPage() {
       </Card>
 
       {/* Bảng Đối soát kiểu đồng bộ hệ thống */}
-      <Card>
-        <CardHeader className="py-1.5 px-3 flex flex-row items-center justify-between">
+      <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
           <CardTitle className="text-xs font-semibold">
             Bảng Đối soát CKS_HĐĐT ({filtered.length} dòng)
           </CardTitle>
           <span className="text-[11px] text-slate-400">Chỉnh trực tiếp trên từng ô — tự động lưu ngay</span>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-y border-slate-200 text-xs text-slate-600 uppercase">
+        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+          <table className="w-full text-left border-separate border-spacing-0">
+            <thead className="text-xs text-slate-600 uppercase">
               <tr>
-                <th className="px-2 py-1.5 w-10 text-center font-semibold">#</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 w-10 text-center font-semibold">#</th>
                 {visibleColumns.map((col) => (
                   <th
                     key={col.id}
-                    className={`px-2 py-1.5 whitespace-nowrap font-semibold ${
+                    className={`sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold ${
                       col.field_type === 'currency' ? 'text-right' : ''
                     }`}
                   >
@@ -602,12 +602,12 @@ export function CksReconciliationPage() {
                     </div>
                   </th>
                 ))}
-                <th className="px-2 py-1.5 w-12 text-right whitespace-nowrap font-semibold">
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 w-12 text-right whitespace-nowrap font-semibold">
                   Thao tác
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[9px] leading-tight">
+            <tbody className="text-[9px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {isLoading ? (
                 <tr>
                   <td
@@ -801,25 +801,24 @@ export function CksReconciliationPage() {
               )}
             </tbody>
           </table>
-
-          <div className="border-t border-slate-100 px-3 py-2 flex items-center justify-between bg-slate-50/50">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => addRowMutation.mutate()}
-              disabled={addRowMutation.isPending}
-              className="h-7 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm dòng đối soát mới
-            </Button>
-            <div className="text-xs font-semibold text-slate-700">
-              Tổng cộng ({summary.totalCount} dòng):{' '}
-              <span className="font-mono text-primary">{formatCurrency(summary.totalAmount)}</span>
-            </div>
-          </div>
         </CardContent>
+        <div className="shrink-0 border-t border-slate-100 px-3 py-2 flex items-center justify-between bg-slate-50/50">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => addRowMutation.mutate()}
+            disabled={addRowMutation.isPending}
+            className="h-7 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Thêm dòng đối soát mới
+          </Button>
+          <div className="text-xs font-semibold text-slate-700">
+            Tổng cộng ({summary.totalCount} dòng):{' '}
+            <span className="font-mono text-primary">{formatCurrency(summary.totalAmount)}</span>
+          </div>
+        </div>
       </Card>
 
       <CksColumnsDialog

@@ -635,22 +635,22 @@ export function DocumentsPage() {
         </div>
       )}
 
-      <Card>
-        <CardHeader className="py-1.5 px-3">
+      <Card className="overflow-hidden">
+        <CardHeader className="py-1.5 px-3 border-b border-slate-200 space-y-0">
           <CardTitle className="text-xs font-semibold">Danh sách tài liệu nội bộ ({filtered.length})</CardTitle>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 border-y text-slate-500 uppercase">
+        <CardContent className="p-0 max-h-[55vh] overflow-auto">
+          <table className="w-full text-xs text-left border-separate border-spacing-0">
+            <thead className="text-slate-500 uppercase">
               <tr>
-                <th className="px-4 py-1.5">Tài liệu</th>
-                <th className="px-4 py-1.5">Khách hàng / Hồ sơ</th>
-                <th className="px-4 py-1.5">Phạm vi quyền</th>
-                <th className="px-4 py-1.5">Người tải lên</th>
-                <th className="px-4 py-1.5 text-right">Thao tác</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-1.5">Tài liệu</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-1.5">Khách hàng / Hồ sơ</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-1.5">Phạm vi quyền</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-1.5">Người tải lên</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-4 py-1.5 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="[&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {isLoading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-400">

@@ -214,8 +214,8 @@ export function OtherServiceDebtPage() {
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <HandCoins className="h-5 w-5 text-primary" />
@@ -234,7 +234,7 @@ export function OtherServiceDebtPage() {
       </div>
 
       {/* KPI tổng hợp công nợ */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2">
         <Card>
           <CardContent className="px-3 py-2 flex items-center justify-between">
             <div>
@@ -271,7 +271,7 @@ export function OtherServiceDebtPage() {
       </div>
 
       {/* Bộ lọc gọn */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -313,8 +313,8 @@ export function OtherServiceDebtPage() {
       </Card>
 
       {/* Bảng Công nợ theo Người gửi */}
-      <Card>
-        <CardHeader className="py-1.5 px-3 flex flex-row flex-wrap items-center justify-between gap-2">
+      <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Công nợ theo Người gửi ({filtered.length} người)
           </CardTitle>
@@ -322,20 +322,20 @@ export function OtherServiceDebtPage() {
             Bấm vào từng dòng để xem chi tiết hồ sơ &amp; cập nhật TTTT
           </span>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-y border-slate-200 text-[10px] text-slate-600 uppercase">
+        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+          <table className="w-full text-left border-separate border-spacing-0">
+            <thead className="text-[10px] text-slate-600 uppercase">
               <tr>
-                <th className="px-2 py-1.5 w-8 text-center font-semibold">#</th>
-                <th className="px-2 py-1.5 whitespace-nowrap font-semibold">Người gửi</th>
-                <th className="px-2 py-1.5 text-center whitespace-nowrap font-semibold">Số hồ sơ</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap font-semibold">Số tiền phải thu</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap font-semibold">Đã trả</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap font-semibold">Còn lại</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap font-semibold">Chi tiết</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 w-8 text-center font-semibold">#</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Người gửi</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-center whitespace-nowrap font-semibold">Số hồ sơ</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap font-semibold">Số tiền phải thu</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap font-semibold">Đã trả</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap font-semibold">Còn lại</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap font-semibold">Chi tiết</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[10px] leading-tight">
+            <tbody className="text-[10px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-400">

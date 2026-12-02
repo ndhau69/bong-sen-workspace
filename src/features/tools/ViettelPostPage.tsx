@@ -355,8 +355,8 @@ export function ViettelPostPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="py-1.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <Card className="overflow-hidden">
+        <CardHeader className="space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">Lịch sử vận đơn Viettel Post ({filtered.length})</CardTitle>
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -368,24 +368,24 @@ export function ViettelPostPage() {
             />
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 border-y border-slate-200 text-[10px] text-slate-600 uppercase">
+        <CardContent className="p-0 max-h-[60vh] overflow-auto">
+          <table className="w-full text-left border-separate border-spacing-0">
+            <thead className="text-[10px] text-slate-600 uppercase">
               <tr>
-                <th className="px-2 py-1.5 whitespace-nowrap">Thời gian</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Mã vận đơn</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Người gửi</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Người nhận</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Địa chỉ nhận</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Hàng hóa</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Dịch vụ</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap">COD</th>
-                <th className="px-2 py-1.5 text-right whitespace-nowrap">Cước</th>
-                <th className="px-2 py-1.5 whitespace-nowrap">Người tạo</th>
-                <th className="px-2 py-1.5 text-center whitespace-nowrap">Thao tác</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Thời gian</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Mã vận đơn</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Người gửi</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Người nhận</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Địa chỉ nhận</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Hàng hóa</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Dịch vụ</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap">COD</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap">Cước</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Người tạo</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[10px] leading-tight">
+            <tbody className="text-[10px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {loadingOrders ? (
                 <tr>
                   <td colSpan={11} className="px-4 py-8 text-center text-xs text-slate-400">

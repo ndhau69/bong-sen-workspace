@@ -552,8 +552,8 @@ export function FinancePage() {
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Wallet className="h-5 w-5 text-primary" />
@@ -585,7 +585,7 @@ export function FinancePage() {
       </div>
 
       {/* Bộ lọc gọn */}
-      <Card>
+      <Card className="shrink-0">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
           <div className="relative flex-1 min-w-[180px]">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
@@ -641,8 +641,8 @@ export function FinancePage() {
       </Card>
 
       {/* Bảng Công nợ DVKT */}
-      <Card>
-        <CardHeader className="py-1.5 px-3 flex flex-row flex-wrap items-center justify-between gap-2">
+      <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Công nợ DVKT năm {selectedYear} ({filtered.length} doanh nghiệp)
           </CardTitle>
@@ -667,19 +667,25 @@ export function FinancePage() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-slate-50 border-y border-slate-200 text-[8.5px] text-slate-600 uppercase">
+        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+          <table className="w-full text-left border-separate border-spacing-0">
+            <thead className="text-[8.5px] text-slate-600 uppercase">
               <tr>
-                <th rowSpan={2} className="px-1 py-1 whitespace-nowrap font-semibold border-r border-slate-200 w-7 text-center">
+                <th
+                  rowSpan={2}
+                  className="sticky top-0 z-20 bg-slate-50 px-1 py-1 whitespace-nowrap font-semibold border-b border-r border-slate-200 w-7 text-center"
+                >
                   No.
                 </th>
-                <th rowSpan={2} className="px-1 py-1 whitespace-nowrap font-semibold border-r border-slate-200 min-w-[130px]">
+                <th
+                  rowSpan={2}
+                  className="sticky top-0 z-20 bg-slate-50 px-1 py-1 whitespace-nowrap font-semibold border-b border-r border-slate-200 min-w-[130px]"
+                >
                   Doanh nghiệp
                 </th>
                 <th
                   colSpan={3}
-                  className="px-1 py-0.5 text-center whitespace-nowrap font-bold bg-blue-50/60 text-slate-800 border-b border-r border-slate-200"
+                  className="sticky top-0 z-20 h-6 px-1 py-0.5 text-center whitespace-nowrap font-bold bg-blue-50 text-slate-800 border-b border-r border-slate-200"
                 >
                   Tổng công nợ {selectedYear}
                 </th>
@@ -688,7 +694,7 @@ export function FinancePage() {
                     <th
                       key={p.id}
                       rowSpan={2}
-                      className="px-1 py-1 text-center whitespace-nowrap font-semibold border-r border-slate-200 leading-tight"
+                      className="sticky top-0 z-20 bg-slate-50 px-1 py-1 text-center whitespace-nowrap font-semibold border-b border-r border-slate-200 leading-tight"
                     >
                       {p.label}
                     </th>
@@ -696,7 +702,7 @@ export function FinancePage() {
                     <th
                       key={p.id}
                       colSpan={3}
-                      className="px-1 py-0.5 text-center whitespace-nowrap font-semibold border-b border-r border-slate-200"
+                      className="sticky top-0 z-20 h-6 bg-slate-50 px-1 py-0.5 text-center whitespace-nowrap font-semibold border-b border-r border-slate-200"
                     >
                       <span className="inline-flex items-center gap-0.5">
                         <span>{p.label}</span>
@@ -716,7 +722,7 @@ export function FinancePage() {
                 )}
                 <th
                   rowSpan={2}
-                  className="px-1 py-1 text-center whitespace-nowrap font-semibold w-7"
+                  className="sticky top-0 z-20 bg-slate-50 px-1 py-1 text-center whitespace-nowrap font-semibold border-b border-slate-200 w-7"
                 >
                   Xóa
                 </th>
@@ -728,7 +734,7 @@ export function FinancePage() {
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[8px] leading-tight">
+            <tbody className="text-[8px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {/* Dòng TỔNG CỘNG */}
               <tr className="bg-slate-50/90 font-semibold border-b border-slate-200">
                 <td className="px-1 py-1 text-center text-slate-500 border-r border-slate-200">—</td>
@@ -914,33 +920,32 @@ export function FinancePage() {
               )}
             </tbody>
           </table>
-
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 text-xs text-slate-500">
-              <span>
-                Trang {safePage} / {totalPages} (tổng {filtered.length} doanh nghiệp)
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
         </CardContent>
+        {totalPages > 1 && (
+          <div className="shrink-0 flex items-center justify-between px-4 py-2 border-t border-slate-100 text-xs text-slate-500">
+            <span>
+              Trang {safePage} / {totalPages} (tổng {filtered.length} doanh nghiệp)
+            </span>
+            <div className="flex gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Dialog Tạo năm công nợ mới */}
@@ -1006,16 +1011,16 @@ export function FinancePage() {
 }
 
 function PeriodSubHeaders({ highlight }: { highlight?: boolean }) {
-  const bg = highlight ? 'bg-blue-50/50' : ''
+  const bg = highlight ? 'bg-blue-50' : 'bg-slate-50'
   return (
     <>
-      <th className={`px-0.5 py-0.5 text-right whitespace-nowrap font-medium border-r border-slate-100 text-[7.5px] ${bg}`}>
+      <th className={`sticky top-6 z-20 px-0.5 py-0.5 text-right whitespace-nowrap font-medium border-b border-r border-slate-200 text-[7.5px] ${bg}`}>
         Phải thu
       </th>
-      <th className={`px-0.5 py-0.5 text-right whitespace-nowrap font-medium border-r border-slate-100 text-[7.5px] ${bg}`}>
+      <th className={`sticky top-6 z-20 px-0.5 py-0.5 text-right whitespace-nowrap font-medium border-b border-r border-slate-200 text-[7.5px] ${bg}`}>
         Đã trả
       </th>
-      <th className={`px-0.5 py-0.5 text-right whitespace-nowrap font-semibold border-r border-slate-200 text-[7.5px] ${bg}`}>
+      <th className={`sticky top-6 z-20 px-0.5 py-0.5 text-right whitespace-nowrap font-semibold border-b border-r border-slate-200 text-[7.5px] ${bg}`}>
         Dư nợ
       </th>
     </>

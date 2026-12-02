@@ -179,7 +179,7 @@
       </div>
       <div style="text-align: right; font-size: 13px; color: #475569;">
         <div><strong>Đơn vị:</strong> Công ty TNHH TM-DV Kế Toán Bông Sen</div>
-        <div><strong>Cập nhật:</strong> 30/11/2026</div>
+        <div><strong>Cập nhật:</strong> 02/12/2026</div>
       </div>
     </header>
 
@@ -320,7 +320,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           <tr>
             <td><strong>UI / Styling</strong></td>
             <td>Tailwind CSS + Radix UI (Shadcn/UI) + Lucide Icons</td>
-            <td>Thiết kế gọn mật độ dữ liệu cao, hỗ trợ <strong>Dark Mode / Light Mode</strong> (nút chuyển bên trái <code>Đổi MK</code>), responsive Desktop / Mobile.</td>
+            <td>Thiết kế gọn mật độ dữ liệu cao, cố định Header &amp; tiêu đề cột khi cuộn bảng (rule <code>GEMINI.md</code>), hỗ trợ <strong>Dark Mode / Light Mode</strong> (nút chuyển bên trái <code>Đổi MK</code>), responsive Desktop / Mobile.</td>
           </tr>
           <tr>
             <td><strong>State &amp; Data</strong></td>
@@ -407,7 +407,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
           <ol>
             <li><strong>Dashboard:</strong> KPI Khách hàng (Tổng / Hoạt động / Ngưng), <code>Doanh thu Bông Sen (Năm {selectedYear})</code> nhảy động theo năm (= DVKT + DV Khác), Doanh thu &amp; Công nợ DVKT / DV Khác theo bộ lọc Năm, <strong>6 biểu đồ</strong> (Doanh thu DVKT theo quý, Doanh thu DV Khác theo tháng kèm giá tiền trên cột, Khách hàng theo PIC, Phân bổ theo Loại dịch vụ lọc theo Năm, Biểu đồ tròn Trạng thái Thanh toán &amp; Biểu đồ tròn Trạng thái xử lý). Kích logo Bông Sen để quay về Dashboard.</li>
             <li><strong>Báo cáo Thuế - BCTC:</strong> Tự động lấy DN đang hoạt động (92 DN), <code>Q3/26</code> đã hoàn tất <code>Chấp nhận</code>, Q4/BCTC mặc định <code>Chưa nộp</code>, nút <code>Xuất Excel</code> cùng hàng ngang &amp; filter mặc định cột <code>Q4/26</code>.</li>
-            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code> (133 hồ sơ), KPI <code>Tổng số hồ sơ</code> / <code>Tổng Giá TG</code> / <code>Tổng LN</code>, mặc định tiếp nhận mới là <code>Mới nhận</code> &amp; <code>Chưa thanh toán</code>, lọc Năm/Tháng/Loại/Trạng thái/TTTT, cột <code>Người làm</code>.</li>
+            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code> (133 hồ sơ), KPI <code>Tổng số hồ sơ</code> / <code>Tổng Giá TG</code> / <code>Tổng LN</code>, mặc định tiếp nhận mới là <code>Mới nhận</code> &amp; <code>Chưa thanh toán</code>, lọc Năm/Tháng/Loại/Trạng thái/TTTT/<strong>Người gửi</strong>, cột <code>Người làm</code>.</li>
             <li><strong>Công nợ DVKT:</strong> Danh sách doanh nghiệp nhập thủ công độc lập theo năm (nạp sẵn 45 DN năm 2026), nút <code>Thêm Doanh nghiệp</code> sinh dòng mới trực tiếp không qua form, tổng hợp Phải thu / Đã trả / Dư nợ.</li>
             <li><strong>Công nợ DV KHÁC:</strong> Tổng hợp công nợ trung gian (theo <code>Giá TG</code>) theo từng <code>Người gửi</code>, cập nhật <code>TTTT</code> &amp; xóa hồ sơ trực tiếp.</li>
             <li><strong>Đối soát CKS - HĐĐT:</strong> Bảng theo dõi thanh toán CKS &amp; HĐĐT theo tháng, tùy biến cột &amp; thẻ droplist.</li>
