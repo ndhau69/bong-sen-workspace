@@ -395,7 +395,7 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
         </tbody>
       </table>
       <p style="font-size: 13px; color: #475569; margin-top: 10px;">
-        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0026_customer_delete_allowlist.sql</code>.
+        <strong>Migrations đã áp dụng:</strong> <code>0001_schema.sql</code> → <code>0027_dvkt_auto_sort_renumber.sql</code>.
       </p>
     </div>
 
@@ -405,10 +405,10 @@ Code Source: d:\bong-sen-workspace ──(git push)──► GitHub (ndhau69/bon
         <div>
           <h3>Các màn hình nghiệp vụ</h3>
           <ol>
-            <li><strong>Dashboard:</strong> KPI Khách hàng (Tổng / Hoạt động / Ngưng), <code>Doanh thu Bông Sen (Năm {selectedYear})</code> nhảy động theo năm (= DVKT + DV Khác), Doanh thu &amp; Công nợ DVKT / DV Khác theo bộ lọc Năm, <strong>6 biểu đồ</strong> (Doanh thu DVKT theo quý, Doanh thu DV Khác theo tháng kèm giá tiền trên cột, Khách hàng theo PIC, Phân bổ theo Loại dịch vụ lọc theo Năm, Biểu đồ tròn Trạng thái Thanh toán &amp; Biểu đồ tròn Trạng thái xử lý). Kích logo Bông Sen để quay về Dashboard.</li>
+            <li><strong>Dashboard:</strong> Bố cục Bento tối giản gồm tổng hợp Khách hàng &amp; <code>Doanh thu Bông Sen</code>, cụm <code>2×2</code> KPI tài chính + <code>2×2</code> ô <code>Doanh thu DVKT theo Quý</code>, biểu đồ cột <code>Doanh thu DV khác theo Quý</code> &amp; <code>Phân bổ Loại dịch vụ</code> (mặc định năm hiện tại, lọc năm trực tiếp trên từng biểu đồ), 2 bảng ngang hàng <code>Top 10 công ty nợ DVKT nhiều</code> &amp; <code>Top 10 công ty nhận hồ sơ lâu đang xử lý</code>, cùng 4 biểu đồ tròn ngang hàng (<code>Phân bổ khách hàng theo Nhân sự</code>, <code>Tổng quan Trạng thái hồ sơ</code>, <code>Nhân sự đang xử lý Hồ sơ</code>, <code>Trạng thái thanh toán</code>). Kích logo Bông Sen để quay về Dashboard.</li>
             <li><strong>Báo cáo Thuế - BCTC:</strong> Tự động lấy DN đang hoạt động (92 DN), <code>Q3/26</code> đã hoàn tất <code>Chấp nhận</code>, Q4/BCTC mặc định <code>Chưa nộp</code>, nút <code>Xuất Excel</code> cùng hàng ngang &amp; filter mặc định cột <code>Q4/26</code>.</li>
-            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code> (133 hồ sơ), KPI <code>Tổng số hồ sơ</code> / <code>Tổng Giá TG</code> / <code>Tổng LN</code>, thanh thẻ đếm &amp; lọc nhanh Trạng thái xử lý tự động theo màu cấu hình, mặc định tiếp nhận mới là <code>Mới nhận</code> &amp; <code>Chưa thanh toán</code>, lọc Năm/Tháng/Loại/Trạng thái/TTTT/<strong>Người gửi</strong>, cột <code>Người làm</code>.</li>
-            <li><strong>Công nợ DVKT:</strong> Danh sách doanh nghiệp nhập thủ công độc lập theo năm (nạp sẵn 45 DN năm 2026), nút <code>Thêm Doanh nghiệp</code> sinh dòng mới trực tiếp không qua form, tổng hợp Phải thu / Đã trả / Dư nợ.</li>
+            <li><strong>Hồ sơ dịch vụ:</strong> Đồng bộ <code>DV KHÁC_2026</code> (133 hồ sơ), KPI <code>Tổng số hồ sơ</code> / <code>Tổng Giá TG</code> / <code>Tổng LN</code>, thanh thẻ đếm &amp; lọc nhanh Trạng thái xử lý tự động theo màu cấu hình, mặc định tiếp nhận mới là <code>Mới nhận</code> &amp; <code>Chưa thanh toán</code>, lọc Năm/Tháng/Loại/Trạng thái/TTTT/<strong>Người gửi</strong>, cột <code>Người làm</code> hiển thị tên riêng rút gọn (<code>Thanh</code>, <code>Hậu</code>, <code>Nhi</code>...).</li>
+            <li><strong>Công nợ DVKT:</strong> Danh sách doanh nghiệp nhập thủ công độc lập theo năm (nạp sẵn 45 DN năm 2026), nút <code>Thêm Doanh nghiệp</code> sinh dòng mới trực tiếp không qua form, tự động sắp xếp giảm dần theo <code>Công nợ Phải thu</code> và đánh lại số thứ tự <code>No.</code> khi thêm/cập nhật công nợ, tổng hợp Phải thu / Đã trả / Dư nợ.</li>
             <li><strong>Công nợ DV KHÁC:</strong> Tổng hợp công nợ trung gian (theo <code>Giá TG</code>) theo từng <code>Người gửi</code>, cập nhật <code>TTTT</code> &amp; xóa hồ sơ trực tiếp.</li>
             <li><strong>Đối soát CKS - HĐĐT:</strong> Bảng theo dõi thanh toán CKS &amp; HĐĐT theo tháng, tùy biến cột &amp; thẻ droplist.</li>
             <li><strong>Khách hàng (CRM):</strong> Đặt ngay dưới Đối soát CKS; danh sách chuẩn Sheet <code>Nhi_BCT</code>, cột động, droplist PIC, chi tiết 360°, Import/Export Excel (chỉ <code>hau.nguyen</code> &amp; <code>nhi.pham</code> được quyền xóa KH).</li>

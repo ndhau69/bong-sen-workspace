@@ -35,7 +35,7 @@ import {
 import { toast } from 'sonner'
 import type { DvktDebtEnterprise, DvktDebtPeriod, DvktEnterpriseDebt } from '@/types/database'
 
-type SortMode = 'sheet_no' | 'debt_desc' | 'name_asc'
+type SortMode = 'sheet_no' | 'receivable_desc' | 'debt_desc' | 'name_asc'
 
 const isCarryOverPeriod = (periodKey: string) => periodKey.endsWith('_con')
 
@@ -307,16 +307,12 @@ export function FinancePage() {
   const addEnterpriseMutation = useMutation({
     mutationFn: async () => {
       const minOrder = yearEnterprises.reduce((m, e) => Math.min(m, e.row_order), 0)
-      const maxNo = yearEnterprises.reduce((m, e) => {
-        const n = Number(e.sheet_no)
-        return Number.isFinite(n) ? Math.max(m, n) : m
-      }, 0)
 
       const { data, error } = await supabase
         .from('dvkt_debt_enterprises')
         .insert({
           debt_year: selectedYear,
-          sheet_no: String(maxNo + 1),
+          sheet_no: String(yearEnterprises.length + 1),
           company_name: '',
           row_order: minOrder - 1
         })
@@ -392,8 +388,15 @@ export function FinancePage() {
         { onConflict: 'enterprise_id,period_key' }
       )
       if (error) throw error
+
+      const { error: seqErr } = await supabase.rpc('resequence_dvkt_enterprises_by_receivable', {
+        p_debt_year: selectedYear
+      })
+      if (seqErr) throw seqErr
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      setPinnedNewIds((prev) => prev.filter((id) => id !== variables.enterpriseId))
+      queryClient.invalidateQueries({ queryKey: ['dvkt-debt-enterprises'] })
       queryClient.invalidateQueries({ queryKey: ['dvkt-enterprise-debts'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard-dvkt-debts'] })
     },
@@ -404,6 +407,10 @@ export function FinancePage() {
     mutationFn: async (ent: DvktDebtEnterprise) => {
       const { error } = await supabase.from('dvkt_debt_enterprises').delete().eq('id', ent.id)
       if (error) throw error
+      const { error: seqErr } = await supabase.rpc('resequence_dvkt_enterprises_by_receivable', {
+        p_debt_year: ent.debt_year
+      })
+      if (seqErr) throw seqErr
       return ent
     },
     onSuccess: (ent) => {
@@ -487,7 +494,10 @@ export function FinancePage() {
       if (!pinA && pinB) return 1
       if (pinA && pinB) return pinnedIndex.get(a.enterprise.id)! - pinnedIndex.get(b.enterprise.id)!
 
-      if (sortMode === 'debt_desc') {
+      if (sortMode === 'receivable_desc') {
+        if (b.totalReceivable !== a.totalReceivable) return b.totalReceivable - a.totalReceivable
+        if (b.totalDebt !== a.totalDebt) return b.totalDebt - a.totalDebt
+      } else if (sortMode === 'debt_desc') {
         if (b.totalDebt !== a.totalDebt) return b.totalDebt - a.totalDebt
         if (b.totalReceivable !== a.totalReceivable) return b.totalReceivable - a.totalReceivable
       } else if (sortMode === 'name_asc') {
@@ -634,8 +644,9 @@ export function FinancePage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="sheet_no">Theo No. (như Sheet)</SelectItem>
-              <SelectItem value="debt_desc">Tổng công nợ {selectedYear} cao → thấp</SelectItem>
+              <SelectItem value="sheet_no">Theo No. (Phải thu lớn → nhỏ)</SelectItem>
+              <SelectItem value="receivable_desc">Phải thu {selectedYear} lớn → nhỏ</SelectItem>
+              <SelectItem value="debt_desc">Dư nợ {selectedYear} cao → thấp</SelectItem>
               <SelectItem value="name_asc">Tên DN (A → Z)</SelectItem>
             </SelectContent>
           </Select>

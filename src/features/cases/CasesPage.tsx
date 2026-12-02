@@ -19,7 +19,7 @@ import {
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { Permissions } from '@/lib/permissions'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { formatCurrency, formatDate, getShortStaffName } from '@/lib/formatters'
 import { calculateCaseProfit } from './caseCalculations'
 import { CaseColumnsDialog } from './CaseColumnsDialog'
 import { CasePillManagerDialog } from './CasePillManagerDialog'
@@ -112,7 +112,7 @@ function getCaseCellValue(c: ServiceCase, key: string): string {
     case 'payment_status':
       return c.payment_status || ''
     case 'assigned_staff_id':
-      return c.assigned_staff?.full_name || ''
+      return getShortStaffName(c.assigned_staff?.full_name)
     case 'notes':
       return c.notes || ''
     case 'case_code':
@@ -1219,9 +1219,12 @@ export function CasesPage() {
                                 })
                               }
                             >
-                              <SelectTrigger className="h-[22px] w-auto min-w-0 px-1 py-0 text-[9px] bg-white gap-0.5 [&_svg]:h-3 [&_svg]:w-3">
+                              <SelectTrigger
+                                title={c.assigned_staff?.full_name || undefined}
+                                className="h-[22px] w-auto min-w-0 px-1.5 py-0 text-[9px] bg-white gap-0.5 [&_svg]:h-3 [&_svg]:w-3"
+                              >
                                 <SelectValue placeholder="— Chọn —">
-                                  {c.assigned_staff?.full_name || (
+                                  {getShortStaffName(c.assigned_staff?.full_name) || (
                                     <span className="text-slate-300">— Chọn —</span>
                                   )}
                                 </SelectValue>
@@ -1229,8 +1232,8 @@ export function CasesPage() {
                               <SelectContent>
                                 <SelectItem value={EMPTY_SELECT}>— Chưa gán —</SelectItem>
                                 {staffList.map((s) => (
-                                  <SelectItem key={s.id} value={s.id}>
-                                    {s.full_name}
+                                  <SelectItem key={s.id} value={s.id} title={s.full_name}>
+                                    {getShortStaffName(s.full_name)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1527,8 +1530,8 @@ export function CasesPage() {
                   <SelectContent>
                     <SelectItem value={EMPTY_SELECT}>— Chưa gán —</SelectItem>
                     {staffList.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.full_name}
+                      <SelectItem key={s.id} value={s.id} title={s.full_name}>
+                        {getShortStaffName(s.full_name)}
                       </SelectItem>
                     ))}
                   </SelectContent>

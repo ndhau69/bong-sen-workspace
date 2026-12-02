@@ -155,3 +155,8 @@ export function formatLoginDisplay(email: string | null | undefined): string {
   if (!email) return ''
   return email.replace(/@ketoanbongsen\.vn$/i, '')
 }
+
+export function getShortStaffName(fullName?: string | null): string {
+  const parts = (fullName || '').trim().split(/\s+/).filter(Boolean)
+  return parts.length > 0 ? parts[parts.length - 1] : ''
+}
