@@ -16,8 +16,10 @@ import { CasesPage } from '@/features/cases/CasesPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
 import { FinancePage } from '@/features/finance/FinancePage'
 import { OtherServiceDebtPage } from '@/features/finance/OtherServiceDebtPage'
+import { ToolsHubPage } from '@/features/tools/ToolsHubPage'
 import { ViettelPostPage } from '@/features/tools/ViettelPostPage'
 import { CompanyEnglishNamePage } from '@/features/tools/CompanyEnglishNamePage'
+import { BusinessLineAdvisorPage } from '@/features/tools/BusinessLineAdvisorPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -135,6 +137,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/tools"
+                element={
+                  <ProtectedRoute>
+                    <ToolsHubPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/viettel-post"
                 element={
                   <ProtectedRoute screenKey="viettel_post">
@@ -147,6 +157,14 @@ export default function App() {
                 element={
                   <ProtectedRoute screenKey="company_english_name">
                     <CompanyEnglishNamePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/business-line-advisor"
+                element={
+                  <ProtectedRoute screenKey="business_line_advisor">
+                    <BusinessLineAdvisorPage />
                   </ProtectedRoute>
                 }
               />

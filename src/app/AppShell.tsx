@@ -21,8 +21,6 @@ import {
   ChevronDown,
   ChevronRight,
   Wrench,
-  Truck,
-  Languages,
   Moon,
   Sun
 } from 'lucide-react'
@@ -65,7 +63,6 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [toolsExpanded, setToolsExpanded] = useState(false)
   const [settingsExpanded, setSettingsExpanded] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
@@ -85,32 +82,21 @@ export function AppShell() {
   }, [])
 
   useEffect(() => {
-    if (
-      location.pathname.startsWith('/viettel-post') ||
-      location.pathname.startsWith('/company-english-name')
-    ) {
-      setToolsExpanded(true)
-    }
     if (location.pathname.startsWith('/user-access')) {
       setSettingsExpanded(true)
     }
   }, [location.pathname])
 
-  const vtpChild: NavItem = {
-    key: 'viettel_post',
-    to: '/viettel-post',
-    label: 'Tạo đơn Viettel Post',
-    icon: Truck,
-    visible: isScreenVisible('viettel_post')
-  }
+  const hasAnyTools =
+    isScreenVisible('viettel_post') ||
+    isScreenVisible('company_english_name') ||
+    isScreenVisible('business_line_advisor')
 
-  const companyEnglishChild: NavItem = {
-    key: 'company_english_name',
-    to: '/company-english-name',
-    label: 'Tên Tiếng Anh công ty',
-    icon: Languages,
-    visible: isScreenVisible('company_english_name')
-  }
+  const isToolsRouteActive =
+    location.pathname.startsWith('/tools') ||
+    location.pathname.startsWith('/viettel-post') ||
+    location.pathname.startsWith('/company-english-name') ||
+    location.pathname.startsWith('/business-line-advisor')
 
   const userAccessChild: NavItem = {
     key: 'user_access',
@@ -119,8 +105,6 @@ export function AppShell() {
     icon: ShieldCheck,
     visible: profile?.role === 'admin' && isScreenVisible('user_access')
   }
-
-  const toolsChildren = [vtpChild, companyEnglishChild].filter((item) => item.visible)
 
   const allNavItems: NavItem[] = [
     { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: isScreenVisible('dashboard') },
@@ -146,12 +130,10 @@ export function AppShell() {
     { key: 'reports', to: '/reports', label: 'Báo cáo', icon: BarChart3, visible: isScreenVisible('reports') },
     {
       key: 'tools',
-      to: toolsChildren[0]?.to || '/viettel-post',
+      to: '/tools',
       label: 'Công cụ',
       icon: Wrench,
-      isGroupOnly: true,
-      visible: toolsChildren.length > 0,
-      children: toolsChildren.length > 0 ? toolsChildren : undefined
+      visible: hasAnyTools
     },
     {
       key: 'settings',
@@ -212,11 +194,8 @@ export function AppShell() {
           const hasChildren = Boolean(item.children && item.children.length > 0)
           if (hasChildren) {
             const isChildActive = item.children!.some((c) => location.pathname.startsWith(c.to))
-            const isExpanded = item.key === 'tools' ? toolsExpanded : settingsExpanded
-            const toggleExpanded = () =>
-              item.key === 'tools'
-                ? setToolsExpanded((v) => !v)
-                : setSettingsExpanded((v) => !v)
+            const isExpanded = settingsExpanded
+            const toggleExpanded = () => setSettingsExpanded((v) => !v)
             const hasOwnScreen = !item.isGroupOnly && isScreenVisible(item.key as ScreenKey)
 
             return (
@@ -305,7 +284,7 @@ export function AppShell() {
               className={({ isActive }) =>
                 cn(
                   'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  isActive
+                  isActive || (item.key === 'tools' && isToolsRouteActive)
                     ? 'bg-blue-50 text-primary'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 )
