@@ -4,14 +4,12 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
-  Package,
   PlugZap,
   Search,
   Send,
   Sparkles,
   Trash2,
-  Truck,
-  Wallet
+  Truck
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, formatDateTime } from '@/lib/formatters'
@@ -33,6 +31,10 @@ const DEFAULT_SENDER = {
   NAME: 'CÔNG TY ANH QUANG HUY',
   PHONE: '0905375891',
   ADDRESS: 'Số 16 ĐƯỜNG Nhơn Hoà 20, P.Hòa An, Q.Cẩm Lệ, TP.Đà Nẵng'
+}
+
+function getVtpOrderUrl(orderNumber: string): string {
+  return `https://viettelpost.vn/thong-tin-don-hang?peopleTracking=sender&orderNumber=${encodeURIComponent(orderNumber)}&orderType=1`
 }
 
 export function ViettelPostPage() {
@@ -99,7 +101,14 @@ export function ViettelPostPage() {
       return data.order as VtpOrder
     },
     onSuccess: (created) => {
-      toast.success(`Đã tạo đơn Viettel Post: ${created.order_number}`)
+      const orderUrl = getVtpOrderUrl(created.order_number)
+      toast.success(`Đã tạo đơn Viettel Post: ${created.order_number}`, {
+        duration: 8000,
+        action: {
+          label: 'Mở đơn VTP',
+          onClick: () => window.open(orderUrl, '_blank', 'noopener,noreferrer')
+        }
+      })
       setLastCreated(created)
       setQuickInput(VTP_QUICK_TEMPLATE)
       queryClient.invalidateQueries({ queryKey: ['vtp-orders'] })
@@ -170,14 +179,6 @@ export function ViettelPostPage() {
     )
   }, [orders, search])
 
-  const totals = useMemo(() => {
-    let totalFee = 0
-    for (const o of filtered) {
-      totalFee += Number(o.money_total) || 0
-    }
-    return { count: filtered.length, totalFee }
-  }, [filtered])
-
   const copyText = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text)
@@ -240,7 +241,16 @@ export function ViettelPostPage() {
               <div>
                 <span className="font-semibold text-emerald-900">
                   Tạo đơn thành công — Mã vận đơn:{' '}
-                  <span className="font-mono text-sm text-emerald-700">{lastCreated.order_number}</span>
+                  <a
+                    href={getVtpOrderUrl(lastCreated.order_number)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-sm text-emerald-700 hover:underline inline-flex items-center gap-1"
+                    title="Mở chi tiết đơn hàng trên Viettel Post"
+                  >
+                    {lastCreated.order_number}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </span>
                 <div className="text-[11px] text-emerald-800">
                   {lastCreated.receiver_fullname} ({lastCreated.receiver_phone}) • {lastCreated.receiver_address} • Hàng:{' '}
@@ -261,13 +271,13 @@ export function ViettelPostPage() {
                 Copy mã
               </Button>
               <a
-                href={`https://viettelpost.vn/tra-cuu-hanh-trinh-don-hang?id=${lastCreated.order_number}`}
+                href={getVtpOrderUrl(lastCreated.order_number)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 h-7 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 h-7 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
               >
                 <ExternalLink className="h-3 w-3" />
-                Tra cứu VTP
+                Mở đơn VTP
               </a>
             </div>
           </CardContent>
@@ -333,28 +343,6 @@ export function ViettelPostPage() {
         </CardContent>
       </Card>
 
-      {/* KPI tổng hợp */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng đơn đã tạo</div>
-              <div className="text-base font-bold text-slate-900">{totals.count}</div>
-            </div>
-            <Package className="h-5 w-5 text-blue-500/70" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng cước Viettel Post</div>
-              <div className="text-base font-bold text-slate-900">{formatCurrency(totals.totalFee)}</div>
-            </div>
-            <Wallet className="h-5 w-5 text-emerald-500/70" />
-          </CardContent>
-        </Card>
-      </div>
-
       <Card className="overflow-hidden">
         <CardHeader className="space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">Lịch sử vận đơn Viettel Post ({filtered.length})</CardTitle>
@@ -374,12 +362,10 @@ export function ViettelPostPage() {
               <tr>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Thời gian</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Mã vận đơn</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Người gửi</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Người nhận</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Địa chỉ nhận</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Hàng hóa</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Dịch vụ</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap">COD</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-right whitespace-nowrap">Cước</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap">Người tạo</th>
                 <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">Thao tác</th>
@@ -388,13 +374,13 @@ export function ViettelPostPage() {
             <tbody className="text-[10px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {loadingOrders ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-400">
                     Đang tải lịch sử vận đơn...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-400">
                     Chưa có vận đơn nào
                   </td>
                 </tr>
@@ -405,18 +391,16 @@ export function ViettelPostPage() {
                       {formatDateTime(o.created_at)}
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => copyText(o.order_number, 'mã vận đơn')}
-                        className="font-mono font-bold text-primary hover:underline"
-                        title="Bấm để copy mã vận đơn"
+                      <a
+                        href={getVtpOrderUrl(o.order_number)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono font-bold text-primary hover:underline inline-flex items-center gap-1"
+                        title="Mở chi tiết đơn hàng trên Viettel Post"
                       >
                         {o.order_number}
-                      </button>
-                    </td>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-slate-700">
-                      <div className="font-medium">{o.sender_fullname}</div>
-                      <div className="text-[9px] text-slate-400 font-mono">{o.sender_phone}</div>
+                        <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                      </a>
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap">
                       <div className="font-semibold text-slate-900">{o.receiver_fullname}</div>
@@ -433,9 +417,6 @@ export function ViettelPostPage() {
                       <Badge variant="outline" className="text-[9px] px-1.5 py-0">
                         {o.order_service}
                       </Badge>
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-mono whitespace-nowrap">
-                      {formatCurrency(o.money_collection)}
                     </td>
                     <td className="px-2 py-1.5 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap">
                       {formatCurrency(o.money_total)}
