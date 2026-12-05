@@ -91,14 +91,16 @@ export function AppShell() {
     isScreenVisible('viettel_post') ||
     isScreenVisible('company_english_name') ||
     isScreenVisible('business_line_advisor') ||
-    isScreenVisible('aqh_contract')
+    isScreenVisible('aqh_contract') ||
+    isScreenVisible('address_converter')
 
   const isToolsRouteActive =
     location.pathname.startsWith('/tools') ||
     location.pathname.startsWith('/viettel-post') ||
     location.pathname.startsWith('/company-english-name') ||
     location.pathname.startsWith('/business-line-advisor') ||
-    location.pathname.startsWith('/aqh-contract')
+    location.pathname.startsWith('/aqh-contract') ||
+    location.pathname.startsWith('/address-converter')
 
   const userAccessChild: NavItem = {
     key: 'user_access',
@@ -112,6 +114,13 @@ export function AppShell() {
     { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: isScreenVisible('dashboard') },
     { key: 'tax_reports', to: '/tax-reports', label: 'Báo cáo Thuế - BCTC', icon: FileCheck2, visible: isScreenVisible('tax_reports') },
     { key: 'cases', to: '/cases', label: 'Hồ sơ dịch vụ', icon: Briefcase, visible: isScreenVisible('cases') },
+    {
+      key: 'tools',
+      to: '/tools',
+      label: 'Công cụ',
+      icon: Wrench,
+      visible: hasAnyTools
+    },
     {
       key: 'finance',
       to: '/finance',
@@ -130,13 +139,6 @@ export function AppShell() {
     { key: 'customers', to: '/customers', label: 'Khách hàng', icon: Users, visible: isScreenVisible('customers') },
     { key: 'documents', to: '/documents', label: 'Tài liệu', icon: Files, visible: isScreenVisible('documents') },
     { key: 'reports', to: '/reports', label: 'Báo cáo', icon: BarChart3, visible: isScreenVisible('reports') },
-    {
-      key: 'tools',
-      to: '/tools',
-      label: 'Công cụ',
-      icon: Wrench,
-      visible: hasAnyTools
-    },
     {
       key: 'settings',
       to: '/settings',

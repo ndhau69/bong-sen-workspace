@@ -12,6 +12,7 @@ export type ScreenKey =
   | 'company_english_name'
   | 'business_line_advisor'
   | 'aqh_contract'
+  | 'address_converter'
   | 'documents'
   | 'reports'
   | 'settings'
@@ -73,6 +74,12 @@ export const APP_SCREENS: ScreenDefinition[] = [
     path: '/aqh-contract',
     description: 'Tạo hợp đồng vận chuyển Chạy / Thuê cho Anh Quang Huy, xuất Word & PDF chuẩn NĐ 30'
   },
+  {
+    key: 'address_converter',
+    label: 'Công cụ → Chuyển đổi địa chỉ 3 cấp → 2 cấp',
+    path: '/address-converter',
+    description: 'Tra cứu & chuyển đổi địa chỉ hành chính cũ 3 cấp sang địa chỉ mới 2 cấp qua API công khai'
+  },
   { key: 'settings', label: 'Cấu hình hệ thống', path: '/settings', description: 'Danh mục dịch vụ, quy trình, Audit Log, Google Sheets' },
   { key: 'user_access', label: 'Người dùng & Phân quyền', path: '/user-access', description: 'Tạo người dùng, vai trò và phân quyền màn hình Show/Hide' }
 ]
@@ -90,6 +97,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     company_english_name: true,
     business_line_advisor: true,
     aqh_contract: true,
+    address_converter: true,
     documents: true,
     reports: true,
     settings: true,
@@ -107,6 +115,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     company_english_name: true,
     business_line_advisor: true,
     aqh_contract: true,
+    address_converter: true,
     documents: true,
     reports: true,
     settings: true,
@@ -124,6 +133,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     company_english_name: true,
     business_line_advisor: true,
     aqh_contract: true,
+    address_converter: true,
     documents: true,
     reports: true,
     settings: false,
@@ -141,6 +151,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     company_english_name: true,
     business_line_advisor: true,
     aqh_contract: true,
+    address_converter: true,
     documents: true,
     reports: true,
     settings: false,

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BookOpen, FileText, Languages, Truck, Wrench } from 'lucide-react'
+import { ArrowRight, BookOpen, FileText, Languages, MapPin, Truck, Wrench } from 'lucide-react'
 import { useScreenPermissions } from '@/features/users/useScreenPermissions'
 import type { ScreenKey } from '@/features/users/screenConfig'
 
@@ -54,6 +54,16 @@ const TOOL_CARDS: ToolCardItem[] = [
     iconBg: 'bg-amber-50 dark:bg-amber-950/50',
     iconColor: 'text-amber-600 dark:text-amber-400',
     hoverBorder: 'hover:border-amber-300 dark:hover:border-amber-700',
+  },
+  {
+    key: 'address_converter',
+    to: '/address-converter',
+    title: 'Chuyển đổi địa chỉ 3 cấp → 2 cấp',
+    description: 'Chọn địa chỉ cũ (Tỉnh – Huyện – Xã) để tra cứu nhanh địa chỉ mới 2 cấp (Tỉnh – Xã) dạng nối chuỗi.',
+    icon: MapPin,
+    iconBg: 'bg-teal-50 dark:bg-teal-950/50',
+    iconColor: 'text-teal-600 dark:text-teal-400',
+    hoverBorder: 'hover:border-teal-300 dark:hover:border-teal-700',
   },
 ]
 

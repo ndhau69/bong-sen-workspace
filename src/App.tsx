@@ -21,6 +21,7 @@ import { ViettelPostPage } from '@/features/tools/ViettelPostPage'
 import { CompanyEnglishNamePage } from '@/features/tools/CompanyEnglishNamePage'
 import { BusinessLineAdvisorPage } from '@/features/tools/BusinessLineAdvisorPage'
 import { AqhContractPage } from '@/features/tools/AqhContractPage'
+import { AddressConverterPage } from '@/features/tools/AddressConverterPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -174,6 +175,14 @@ export default function App() {
                 element={
                   <ProtectedRoute screenKey="aqh_contract">
                     <AqhContractPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/address-converter"
+                element={
+                  <ProtectedRoute screenKey="address_converter">
+                    <AddressConverterPage />
                   </ProtectedRoute>
                 }
               />
