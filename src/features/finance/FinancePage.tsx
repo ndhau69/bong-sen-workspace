@@ -567,33 +567,30 @@ export function FinancePage() {
   }
 
   return (
-    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
-      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-primary" />
+    <div className="flex flex-col gap-1.5 lg:-mt-3 lg:h-[calc(100vh-4.75rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+        <div className="min-w-0 flex items-center">
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-none flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-primary" />
             Công nợ DVKT ({selectedYear})
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi công nợ dịch vụ kế toán năm {selectedYear} ({selectedYear - 1} CÒN, Q1→Q4/{String(selectedYear).slice(-2)}); bấm trực tiếp Doanh nghiệp, Phải thu hoặc Đã trả để nhập liệu.
-          </p>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
           <Button
             size="sm"
-            className="whitespace-nowrap"
+            className="h-7 px-2.5 text-xs whitespace-nowrap"
             disabled={addEnterpriseMutation.isPending}
             onClick={() => addEnterpriseMutation.mutate()}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             Thêm Doanh nghiệp
           </Button>
-          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setAddYearOpen(true)}>
-            <Plus className="h-4 w-4" />
+          <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs whitespace-nowrap" onClick={() => setAddYearOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
             Tạo năm mới
           </Button>
-          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={exportToExcel}>
-            <Download className="h-4 w-4" />
+          <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs whitespace-nowrap" onClick={exportToExcel}>
+            <Download className="h-3.5 w-3.5" />
             Xuất Excel
           </Button>
         </div>
@@ -601,8 +598,8 @@ export function FinancePage() {
 
       {/* Bộ lọc gọn */}
       <Card className="shrink-0 relative z-30">
-        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[180px]">
+        <CardContent className="px-2 py-1 flex flex-wrap items-center gap-1">
+          <div className="relative w-full sm:w-[270px] shrink-0">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm No., tên doanh nghiệp..."
@@ -632,7 +629,7 @@ export function FinancePage() {
               setDebtFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả doanh nghiệp"
+            allLabel="Công nợ"
             pluralLabel="Công nợ"
             options={[
               { value: 'has_debt', label: 'Có dư nợ (> 0)' },
@@ -655,11 +652,11 @@ export function FinancePage() {
 
       {/* Bảng Công nợ DVKT */}
       <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="shrink-0 space-y-0 py-1 px-2.5 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Công nợ DVKT năm {selectedYear} ({filtered.length} doanh nghiệp)
           </CardTitle>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <span>Hiển thị:</span>
             <Select
               value={String(pageSize)}
@@ -668,7 +665,7 @@ export function FinancePage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-6 w-24 text-[11px]">
+              <SelectTrigger className="h-6 w-[104px] whitespace-nowrap text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

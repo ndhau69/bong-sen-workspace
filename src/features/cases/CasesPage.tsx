@@ -752,19 +752,18 @@ export function CasesPage() {
   )
 
   return (
-    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
-      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900">Quản lý Hồ sơ dịch vụ</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi doanh thu, chi phí, lợi nhuận &amp; tiến độ hồ sơ theo cấu trúc DV KHÁC_2026; hỗ trợ thêm cột &amp; tự define droplist.
-          </p>
+    <div className="flex flex-col gap-1.5 lg:-mt-3 lg:h-[calc(100vh-4.75rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+        <div className="min-w-0 flex items-center">
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-none">
+            Quản lý Hồ sơ dịch vụ
+          </h1>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
           {canCreate && (
             <Button
               size="sm"
-              className="whitespace-nowrap"
+              className="h-7 px-2.5 text-xs whitespace-nowrap"
               onClick={() => {
                 setForm((prev) => ({
                   ...prev,
@@ -776,7 +775,7 @@ export function CasesPage() {
                 setCreateOpen(true)
               }}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               Tiếp nhận hồ sơ
             </Button>
           )}
@@ -784,56 +783,61 @@ export function CasesPage() {
             <Button
               variant="outline"
               size="sm"
-              className="whitespace-nowrap"
+              className="h-7 px-2.5 text-xs whitespace-nowrap"
               onClick={() => setColumnsDialogOpen(true)}
             >
-              <Columns3 className="h-4 w-4" />
+              <Columns3 className="h-3.5 w-3.5" />
               Tùy chỉnh cột ({visibleColumns.length})
             </Button>
           )}
-          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={exportToExcel}>
-            <Download className="h-4 w-4" />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 px-2.5 text-xs whitespace-nowrap"
+            onClick={exportToExcel}
+          >
+            <Download className="h-3.5 w-3.5" />
             Xuất Excel
           </Button>
         </div>
       </div>
 
       {/* KPI tổng hợp */}
-      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
         <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng số hồ sơ (theo bộ lọc)</div>
-              <div className="text-base font-bold text-slate-900">
-                {summary.totalCount}{' '}
-                <span className="text-[11px] font-normal text-emerald-600">
-                  ({summary.paidCount} đã thanh toán)
-                </span>
-              </div>
+          <CardContent className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tổng hồ sơ:</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-none">
+                {summary.totalCount}
+              </span>
+              <span className="text-[11px] font-normal text-emerald-600 whitespace-nowrap">
+                ({summary.paidCount} đã TT)
+              </span>
             </div>
-            <Briefcase className="h-5 w-5 text-blue-500/70" />
+            <Briefcase className="h-4 w-4 text-blue-500/70 shrink-0" />
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng Giá TG</div>
-              <div className="text-base font-bold text-slate-900">
+          <CardContent className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tổng Giá TG:</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-none truncate">
                 {formatCurrency(summary.totalIntermediary)}
-              </div>
+              </span>
             </div>
-            <Wallet className="h-5 w-5 text-indigo-500/70" />
+            <Wallet className="h-4 w-4 text-indigo-500/70 shrink-0" />
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng LN</div>
-              <div className="text-base font-bold text-emerald-700">
+          <CardContent className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tổng LN:</span>
+              <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400 leading-none truncate">
                 {formatCurrency(summary.totalProfit)}
-              </div>
+              </span>
             </div>
-            <TrendingUp className="h-5 w-5 text-emerald-500/70" />
+            <TrendingUp className="h-4 w-4 text-emerald-500/70 shrink-0" />
           </CardContent>
         </Card>
       </div>
@@ -841,21 +845,21 @@ export function CasesPage() {
       {/* Thanh thống kê nhanh theo Trạng thái xử lý */}
       {activeFilings.length > 0 && (
         <Card className="shrink-0">
-          <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
+          <CardContent className="px-2 py-1 flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 setFilingFilters([])
                 setPage(1)
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                 filingFilters.length === 0
                   ? 'border-primary bg-primary text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
               <span>Tất cả</span>
-              <span className="font-bold">{filingSummary.total}</span>
+              <span className="font-normal">{filingSummary.total}</span>
             </button>
 
             {activeFilings.map((st) => {
@@ -866,7 +870,7 @@ export function CasesPage() {
                   key={st.id}
                   type="button"
                   onClick={() => toggleFilingFilter(st.label)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                     isSelected
                       ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1 dark:ring-offset-slate-900'
                       : 'opacity-90 hover:opacity-100'
@@ -874,7 +878,7 @@ export function CasesPage() {
                   style={{ backgroundColor: st.bg_color, color: st.text_color }}
                 >
                   <span>{st.label}</span>
-                  <span className="font-bold">({count})</span>
+                  <span className="font-normal">({count})</span>
                 </button>
               )
             })}
@@ -882,14 +886,14 @@ export function CasesPage() {
             <button
               type="button"
               onClick={() => toggleFilingFilter(UNFILLED_FILING)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                 filingFilters.includes(UNFILLED_FILING)
                   ? 'border-slate-900 bg-slate-800 text-white'
                   : 'border-dashed border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
               }`}
             >
               <span>Chưa điền</span>
-              <span className="font-bold">({filingSummary.unfilled})</span>
+              <span className="font-normal">({filingSummary.unfilled})</span>
             </button>
           </CardContent>
         </Card>
@@ -897,8 +901,8 @@ export function CasesPage() {
 
       {/* Bộ lọc gọn */}
       <Card className="shrink-0 relative z-30">
-        <CardContent className="px-2.5 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[140px]">
+        <CardContent className="px-2 py-1 flex flex-wrap xl:flex-nowrap items-center gap-1">
+          <div className="relative w-full sm:w-[270px] shrink-0">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm công ty, loại DV, người gửi, ghi chú..."
@@ -916,7 +920,7 @@ export function CasesPage() {
               setYearFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả năm"
+            allLabel="Năm"
             pluralLabel="Năm"
             options={yearOptions.map((y) => ({ value: y, label: `Năm ${y}` }))}
           />
@@ -926,7 +930,7 @@ export function CasesPage() {
               setMonthFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả tháng"
+            allLabel="Tháng"
             pluralLabel="Tháng"
             options={Array.from({ length: 12 }, (_, i) => String(i + 1)).map((m) => ({
               value: m,
@@ -939,7 +943,7 @@ export function CasesPage() {
               setTypeFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả loại dịch vụ"
+            allLabel="Loại DV"
             pluralLabel="Loại DV"
             options={activeTypes.map((t) => ({
               value: t.label,
@@ -954,7 +958,7 @@ export function CasesPage() {
               setFilingFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả trạng thái"
+            allLabel="Trạng thái"
             pluralLabel="Trạng thái"
             totalCount={filingSummary.total}
             options={(() => {
@@ -982,7 +986,7 @@ export function CasesPage() {
               setPaymentFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả TTTT"
+            allLabel="TTTT"
             pluralLabel="TTTT"
             options={activePayments.map((p) => ({
               value: p.label,
@@ -997,7 +1001,7 @@ export function CasesPage() {
               setSenderFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả người gửi"
+            allLabel="Người gửi"
             pluralLabel="Người gửi"
             options={[
               ...senderOptions.map((s) => ({ value: s, label: s })),
@@ -1021,11 +1025,11 @@ export function CasesPage() {
 
       {/* Bảng Hồ sơ dịch vụ */}
       <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="shrink-0 space-y-0 py-1 px-2.5 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Danh sách hồ sơ dịch vụ ({filtered.length})
           </CardTitle>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <span>Hiển thị:</span>
             <Select
               value={String(pageSize)}
@@ -1034,7 +1038,7 @@ export function CasesPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-6 w-24 text-[11px]">
+              <SelectTrigger className="h-6 w-[104px] whitespace-nowrap text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1046,11 +1050,11 @@ export function CasesPage() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+        <CardContent className="p-0 max-h-[75vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
           <table className="w-full text-left border-separate border-spacing-0">
             <thead className="text-[10px] text-slate-600 uppercase">
               <tr>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-1 py-1.5 text-center whitespace-nowrap font-semibold">
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-1 py-1 text-center whitespace-nowrap font-semibold">
                   Thao tác
                 </th>
                 {visibleColumns.map((col) => {
@@ -1062,7 +1066,7 @@ export function CasesPage() {
                   return (
                     <th
                       key={col.id}
-                      className={`sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-1 py-1.5 whitespace-nowrap font-semibold ${
+                      className={`sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-1 py-1 whitespace-nowrap font-semibold ${
                         col.field_type === 'currency' ? 'text-right' : ''
                       }`}
                     >
@@ -1346,7 +1350,7 @@ export function CasesPage() {
           </table>
         </CardContent>
         {totalPages > 1 && (
-          <div className="shrink-0 flex items-center justify-between px-4 py-2 border-t border-slate-100 text-xs text-slate-500">
+          <div className="shrink-0 flex items-center justify-between px-3 py-1 border-t border-slate-100 text-[11px] text-slate-500">
             <span>
               Trang {safePage} / {totalPages} (tổng {filtered.length} hồ sơ)
             </span>
@@ -1354,18 +1358,20 @@ export function CasesPage() {
               <Button
                 size="sm"
                 variant="outline"
+                className="h-6 w-6 p-0"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
               <Button
                 size="sm"
                 variant="outline"
+                className="h-6 w-6 p-0"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>

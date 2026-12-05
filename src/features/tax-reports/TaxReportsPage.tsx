@@ -7,23 +7,21 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
+  Copy,
   Download,
   FileCheck2,
   Pencil,
   Search,
-  Tag,
-  Trash2
+  Tag
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/AuthContext'
 import { sortBySheetNo } from '@/features/customers/customerColumns'
 import { TaxColumnsDialog } from './TaxColumnsDialog'
 import { TaxStatusManagerDialog } from './TaxStatusManagerDialog'
-import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { MultiSelectFilter } from '@/components/common/MultiSelectFilter'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select,
@@ -117,7 +115,6 @@ export function TaxReportsPage() {
 
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false)
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null)
 
   // Tự động lấy danh sách KH đang hoạt động từ Menu Khách hàng
   const { data: activeCustomers = [], isLoading: loadingCustomers } = useQuery({
@@ -364,32 +361,13 @@ export function TaxReportsPage() {
     onError: (err: Error) => toast.error(err.message)
   })
 
-  const deleteTrackingMutation = useMutation({
-    mutationFn: async (customer: Customer) => {
-      const { error } = await supabase
-        .from('customer_tax_tracking')
-        .delete()
-        .eq('customer_id', customer.id)
-      if (error) throw error
-      return customer
-    },
-    onSuccess: (customer) => {
-      toast.success(`Đã xóa dữ liệu tracking thuế của "${customer.company_name}"`)
-      queryClient.invalidateQueries({ queryKey: ['customer-tax-tracking'] })
-      setDeleteTarget(null)
-    },
-    onError: (err: Error) => toast.error(err.message)
-  })
-
   const exportToExcel = () => {
     const rows = filtered.map((c) => {
       const row: Record<string, string> = {
         'No.': c.sheet_no || '',
         'Doanh nghiệp': c.company_name,
-        'Số định danh': c.identity_number || '',
         MST: c.tax_code || '',
-        PIC: c.pic_name || '',
-        'Trạng thái KH': c.operating_status || ''
+        PIC: c.pic_name || ''
       }
       for (const col of visibleColumns) {
         row[col.label] = getCellValue(c.id, col.column_key)
@@ -406,28 +384,25 @@ export function TaxReportsPage() {
   const activePicOptions = picOptions.filter((p) => p.is_active)
 
   return (
-    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
-      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <FileCheck2 className="h-5 w-5 text-primary" />
+    <div className="flex flex-col gap-1.5 lg:-mt-3 lg:h-[calc(100vh-4.75rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+        <div className="min-w-0 flex items-center">
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-none flex items-center gap-2">
+            <FileCheck2 className="h-4 w-4 text-primary" />
             Báo cáo Thuế - BCTC
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Tự động lấy danh sách khách hàng đang hoạt động ({activeCustomers.length} DN) để theo dõi tiến độ báo cáo Thuế hàng quý &amp; BCTC.
-          </p>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
-          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setColumnsDialogOpen(true)}>
-            <Columns3 className="h-4 w-4" />
+          <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs whitespace-nowrap" onClick={() => setColumnsDialogOpen(true)}>
+            <Columns3 className="h-3.5 w-3.5" />
             Thêm / Sửa cột ({visibleColumns.length})
           </Button>
-          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setStatusDialogOpen(true)}>
-            <Tag className="h-4 w-4" />
-            Define giá trị trạng thái ({activeStatuses.length})
+          <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs whitespace-nowrap" onClick={() => setStatusDialogOpen(true)}>
+            <Tag className="h-3.5 w-3.5" />
+            Define trạng thái ({activeStatuses.length})
           </Button>
-          <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={exportToExcel}>
-            <Download className="h-4 w-4" />
+          <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs whitespace-nowrap" onClick={exportToExcel}>
+            <Download className="h-3.5 w-3.5" />
             Xuất Excel
           </Button>
         </div>
@@ -436,48 +411,45 @@ export function TaxReportsPage() {
       {/* Thanh thống kê tiến độ theo cột đang chọn */}
       {statusColumns.length > 0 && (
         <Card className="shrink-0">
-          <CardContent className="px-2.5 py-2 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                <span>Thống kê tiến độ theo cột:</span>
-                <Select
-                  value={effectiveSummaryKey}
-                  onValueChange={(v) => {
-                    setSummaryColumnKey(v)
-                    setStatusFilters([])
-                    setPage(1)
-                  }}
-                >
-                  <SelectTrigger className="h-7 w-44 text-xs bg-white font-semibold">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statusColumns.map((col) => (
-                      <SelectItem key={col.column_key} value={col.column_key}>
-                        {col.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <span className="text-xs text-slate-400">Bấm vào từng thẻ trạng thái bên dưới để lọc nhanh</span>
+          <CardContent className="px-2 py-1 flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 shrink-0">
+              <span>Cột:</span>
+              <Select
+                value={effectiveSummaryKey}
+                onValueChange={(v) => {
+                  setSummaryColumnKey(v)
+                  setStatusFilters([])
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="h-6 w-36 text-[11px] bg-white font-semibold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {statusColumns.map((col) => (
+                    <SelectItem key={col.column_key} value={col.column_key}>
+                      {col.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
                   setStatusFilters([])
                   setPage(1)
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                   statusFilters.length === 0
                     ? 'border-primary bg-primary text-white'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 <span>Tất cả</span>
-                <span className="font-bold">{picFilteredCustomers.length}</span>
+                <span className="font-normal">{picFilteredCustomers.length}</span>
               </button>
 
               {activeStatuses.map((st) => {
@@ -488,7 +460,7 @@ export function TaxReportsPage() {
                     key={st.id}
                     type="button"
                     onClick={() => toggleStatusFilter(st.label)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                       isSelected
                         ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1 dark:ring-offset-slate-900'
                         : 'opacity-90 hover:opacity-100'
@@ -496,7 +468,7 @@ export function TaxReportsPage() {
                     style={{ backgroundColor: st.bg_color, color: st.text_color }}
                   >
                     <span>{st.label}</span>
-                    <span className="font-bold">({count})</span>
+                    <span className="font-normal">({count})</span>
                   </button>
                 )
               })}
@@ -504,14 +476,14 @@ export function TaxReportsPage() {
               <button
                 type="button"
                 onClick={() => toggleStatusFilter(UNFILLED_FILTER)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                   statusFilters.includes(UNFILLED_FILTER)
                     ? 'border-slate-900 bg-slate-800 text-white'
                     : 'border-dashed border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <span>Chưa điền</span>
-                <span className="font-bold">({statusCounts.unfilled})</span>
+                <span className="font-normal">({statusCounts.unfilled})</span>
               </button>
             </div>
           </CardContent>
@@ -520,8 +492,8 @@ export function TaxReportsPage() {
 
       {/* Bộ lọc tìm kiếm */}
       <Card className="shrink-0 relative z-30">
-        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[200px]">
+        <CardContent className="px-2 py-1 flex flex-wrap items-center gap-1">
+          <div className="relative w-full sm:w-[270px] shrink-0">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm No., tên DN, CCCD, MST, PIC, ghi chú..."
@@ -539,7 +511,7 @@ export function TaxReportsPage() {
               setPicFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả PIC"
+            allLabel="PIC"
             pluralLabel="PIC"
             options={[
               { value: '__UNASSIGNED__', label: 'Chưa gán PIC', muted: true },
@@ -556,7 +528,7 @@ export function TaxReportsPage() {
               setStatusFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả trạng thái cột chọn"
+            allLabel="Trạng thái"
             pluralLabel="Trạng thái"
             totalCount={picFilteredCustomers.length}
             options={[
@@ -580,11 +552,11 @@ export function TaxReportsPage() {
 
       {/* Bảng Tracking */}
       <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="shrink-0 space-y-0 py-1 px-2.5 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
-            Danh sách tracking ({filtered.length} doanh nghiệp đang hoạt động)
+            Danh sách tracking ({filtered.length} DN)
           </CardTitle>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <span>Hiển thị:</span>
             <Select
               value={String(pageSize)}
@@ -593,7 +565,7 @@ export function TaxReportsPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-6 w-24 text-[11px]">
+              <SelectTrigger className="h-6 w-[104px] whitespace-nowrap text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -605,20 +577,18 @@ export function TaxReportsPage() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+        <CardContent className="p-0 max-h-[75vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
           <table className="w-full text-sm text-left border-separate border-spacing-0">
             <thead className="text-xs text-slate-600 uppercase">
               <tr>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">No.</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Doanh nghiệp</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Số định danh</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">MST</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">PIC</th>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold">Trạng thái</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1 whitespace-nowrap font-semibold">No.</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1 whitespace-nowrap font-semibold">Doanh nghiệp</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1 whitespace-nowrap font-semibold">MST</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1 whitespace-nowrap font-semibold">PIC</th>
                 {visibleColumns.map((col) => (
                   <th
                     key={col.id}
-                    className="sticky top-0 z-20 px-2 py-1.5 whitespace-nowrap font-semibold bg-blue-50 border-b border-l border-slate-200"
+                    className="sticky top-0 z-20 px-2 py-1 whitespace-nowrap font-semibold bg-blue-50 border-b border-l border-slate-200"
                   >
                     <div className="inline-flex items-center gap-1.5">
                       <span>{col.label}</span>
@@ -635,16 +605,13 @@ export function TaxReportsPage() {
                     </div>
                   </th>
                 ))}
-                <th className="sticky top-0 z-20 bg-slate-50 px-2 py-1.5 text-center whitespace-nowrap font-semibold border-b border-l border-slate-200">
-                  Thao tác
-                </th>
               </tr>
             </thead>
             <tbody className="text-[9px] leading-tight [&>tr>td]:border-b [&>tr>td]:border-slate-100 dark:[&>tr>td]:border-slate-800 [&>tr:last-child>td]:border-b-0">
               {loadingCustomers ? (
                 <tr>
                   <td
-                    colSpan={7 + visibleColumns.length}
+                    colSpan={4 + visibleColumns.length}
                     className="px-4 py-8 text-center text-xs text-slate-400"
                   >
                     Đang tải danh sách khách hàng đang hoạt động...
@@ -653,7 +620,7 @@ export function TaxReportsPage() {
               ) : paginated.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7 + visibleColumns.length}
+                    colSpan={4 + visibleColumns.length}
                     className="px-4 py-8 text-center text-xs text-slate-400"
                   >
                     Không có doanh nghiệp nào phù hợp điều kiện lọc
@@ -678,10 +645,27 @@ export function TaxReportsPage() {
                         </button>
                       </td>
                       <td className="px-2 py-0.5 font-mono text-[9px] text-slate-700 whitespace-nowrap">
-                        {c.identity_number || '—'}
-                      </td>
-                      <td className="px-2 py-0.5 font-mono text-[9px] text-slate-700 whitespace-nowrap">
-                        {c.tax_code || '—'}
+                        {c.tax_code ? (
+                          <span className="inline-flex items-center gap-1">
+                            <span>{c.tax_code}</span>
+                            <button
+                              type="button"
+                              title={`Copy MST: ${c.tax_code}`}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                navigator.clipboard.writeText(c.tax_code || '').then(
+                                  () => toast.success(`Đã copy MST: ${c.tax_code}`),
+                                  () => toast.error('Không thể copy MST')
+                                )
+                              }}
+                              className="inline-flex items-center justify-center rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-primary transition-colors"
+                            >
+                              <Copy className="h-2.5 w-2.5" />
+                            </button>
+                          </span>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="px-2 py-0.5 whitespace-nowrap">
                         {c.pic_name ? (
@@ -695,14 +679,6 @@ export function TaxReportsPage() {
                         ) : (
                           <span className="text-[9px] text-slate-300">—</span>
                         )}
-                      </td>
-                      <td className="px-2 py-0.5 whitespace-nowrap">
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] px-1.5 py-0 leading-[14px] bg-emerald-50 text-emerald-700 border-emerald-200"
-                        >
-                          {c.operating_status}
-                        </Badge>
                       </td>
 
                       {visibleColumns.map((col) => {
@@ -822,17 +798,6 @@ export function TaxReportsPage() {
                           </td>
                         )
                       })}
-                      <td className="px-1.5 py-0.5 text-center border-l border-slate-100 whitespace-nowrap">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-5 w-5"
-                          title="Xóa dữ liệu tracking BCT/BCTC"
-                          onClick={() => setDeleteTarget(c)}
-                        >
-                          <Trash2 className="h-3 w-3 text-red-500" />
-                        </Button>
-                      </td>
                     </tr>
                   )
                 })
@@ -841,7 +806,7 @@ export function TaxReportsPage() {
           </table>
         </CardContent>
         {totalPages > 1 && (
-          <div className="shrink-0 flex items-center justify-between px-4 py-2 border-t border-slate-100 text-xs text-slate-500">
+          <div className="shrink-0 flex items-center justify-between px-3 py-1 border-t border-slate-100 text-[11px] text-slate-500">
             <span>
               Trang {safePage} / {totalPages} (tổng {filtered.length} doanh nghiệp)
             </span>
@@ -849,18 +814,20 @@ export function TaxReportsPage() {
               <Button
                 size="sm"
                 variant="outline"
+                className="h-6 w-6 p-0"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
               <Button
                 size="sm"
                 variant="outline"
+                className="h-6 w-6 p-0"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
@@ -877,15 +844,6 @@ export function TaxReportsPage() {
         onOpenChange={setStatusDialogOpen}
         statusOptions={statusOptions}
         statusColumns={statusColumns}
-      />
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(o) => !o && setDeleteTarget(null)}
-        title="Xác nhận xóa dữ liệu BCT - BCTC"
-        description={`Bạn có chắc muốn xóa dữ liệu theo dõi BCT - BCTC của "${deleteTarget?.company_name}"? Thông tin doanh nghiệp trong menu Khách hàng vẫn được giữ nguyên.`}
-        confirmText="Xóa dữ liệu"
-        loading={deleteTrackingMutation.isPending}
-        onConfirm={() => deleteTarget && deleteTrackingMutation.mutate(deleteTarget)}
       />
     </div>
   )

@@ -90,13 +90,15 @@ export function AppShell() {
   const hasAnyTools =
     isScreenVisible('viettel_post') ||
     isScreenVisible('company_english_name') ||
-    isScreenVisible('business_line_advisor')
+    isScreenVisible('business_line_advisor') ||
+    isScreenVisible('aqh_contract')
 
   const isToolsRouteActive =
     location.pathname.startsWith('/tools') ||
     location.pathname.startsWith('/viettel-post') ||
     location.pathname.startsWith('/company-english-name') ||
-    location.pathname.startsWith('/business-line-advisor')
+    location.pathname.startsWith('/business-line-advisor') ||
+    location.pathname.startsWith('/aqh-contract')
 
   const userAccessChild: NavItem = {
     key: 'user_access',

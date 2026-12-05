@@ -20,6 +20,7 @@ import { ToolsHubPage } from '@/features/tools/ToolsHubPage'
 import { ViettelPostPage } from '@/features/tools/ViettelPostPage'
 import { CompanyEnglishNamePage } from '@/features/tools/CompanyEnglishNamePage'
 import { BusinessLineAdvisorPage } from '@/features/tools/BusinessLineAdvisorPage'
+import { AqhContractPage } from '@/features/tools/AqhContractPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -165,6 +166,14 @@ export default function App() {
                 element={
                   <ProtectedRoute screenKey="business_line_advisor">
                     <BusinessLineAdvisorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/aqh-contract"
+                element={
+                  <ProtectedRoute screenKey="aqh_contract">
+                    <AqhContractPage />
                   </ProtectedRoute>
                 }
               />

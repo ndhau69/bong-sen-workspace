@@ -425,88 +425,85 @@ export function CksReconciliationPage() {
   }
 
   return (
-    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
-      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <ReceiptText className="h-5 w-5 text-primary" />
+    <div className="flex flex-col gap-1.5 lg:-mt-3 lg:h-[calc(100vh-4.75rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+        <div className="min-w-0 flex items-center">
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-none flex items-center gap-2">
+            <ReceiptText className="h-4 w-4 text-primary" />
             Đối soát CKS - HĐĐT
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Theo dõi thanh toán &amp; đối soát Chữ ký số (CKS) và Hóa đơn điện tử (HĐĐT) theo tháng, tùy biến cột &amp; thẻ droplist.
-          </p>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
           <Button
             size="sm"
-            className="whitespace-nowrap"
+            className="h-7 px-2.5 text-xs whitespace-nowrap"
             onClick={() => addRowMutation.mutate()}
             disabled={addRowMutation.isPending}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             Thêm dòng
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="whitespace-nowrap"
+            className="h-7 px-2.5 text-xs whitespace-nowrap"
             onClick={() => setColumnsDialogOpen(true)}
           >
-            <Columns3 className="h-4 w-4" />
+            <Columns3 className="h-3.5 w-3.5" />
             Thêm / Sửa cột ({visibleColumns.length})
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="whitespace-nowrap"
+            className="h-7 px-2.5 text-xs whitespace-nowrap"
             onClick={exportToExcel}
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5" />
             Xuất Excel
           </Button>
         </div>
       </div>
 
       {/* KPI tổng hợp đối soát */}
-      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
         <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng số khoản đối soát</div>
-              <div className="text-base font-bold text-slate-900">{summary.totalCount}</div>
+          <CardContent className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tổng khoản đối soát:</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-none">{summary.totalCount}</span>
             </div>
-            <ReceiptText className="h-5 w-5 text-blue-500/70" />
+            <ReceiptText className="h-4 w-4 text-blue-500/70 shrink-0" />
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Tổng tiền Thanh toán</div>
-              <div className="text-base font-bold text-slate-900">{formatCurrency(summary.totalAmount)}</div>
+          <CardContent className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tổng tiền TT:</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-none truncate">{formatCurrency(summary.totalAmount)}</span>
             </div>
-            <Wallet className="h-5 w-5 text-indigo-500/70" />
+            <Wallet className="h-4 w-4 text-indigo-500/70 shrink-0" />
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="px-3 py-2 flex items-center justify-between">
-            <div>
-              <div className="text-[11px] text-slate-500">Đã thanh toán ({summary.paidCount} khoản)</div>
-              <div className="text-base font-bold text-emerald-700">{formatCurrency(summary.paidAmount)}</div>
+          <CardContent className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Đã TT ({summary.paidCount}):</span>
+              <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400 leading-none">{formatCurrency(summary.paidAmount)}</span>
               {summary.unpaidAmount > 0 && (
-                <div className="text-[10px] text-amber-600">
-                  Còn lại: {formatCurrency(summary.unpaidAmount)}
-                </div>
+                <span className="text-[10px] text-amber-600 whitespace-nowrap">
+                  (Còn: {formatCurrency(summary.unpaidAmount)})
+                </span>
               )}
             </div>
-            <CheckCircle2 className="h-5 w-5 text-emerald-500/70" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-500/70 shrink-0" />
           </CardContent>
         </Card>
       </div>
 
       {/* Bộ lọc */}
       <Card className="shrink-0 relative z-30">
-        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[200px]">
+        <CardContent className="px-2 py-1 flex flex-wrap items-center gap-1">
+          <div className="relative w-full sm:w-[270px] shrink-0">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm tháng, dịch vụ, trạng thái, ghi chú..."
@@ -518,14 +515,14 @@ export function CksReconciliationPage() {
           <MultiSelectFilter
             values={monthFilters}
             onChange={setMonthFilters}
-            allLabel="Tất cả tháng"
+            allLabel="Tháng"
             pluralLabel="Tháng"
             options={distinctMonths.map((m) => ({ value: m, label: `Tháng ${m}` }))}
           />
           <MultiSelectFilter
             values={serviceFilters}
             onChange={setServiceFilters}
-            allLabel="Tất cả dịch vụ"
+            allLabel="Dịch vụ"
             pluralLabel="Dịch vụ"
             options={activeServices.map((s) => ({
               value: s.label,
@@ -537,7 +534,7 @@ export function CksReconciliationPage() {
           <MultiSelectFilter
             values={statusFilters}
             onChange={setStatusFilters}
-            allLabel="Tất cả trạng thái"
+            allLabel="Trạng thái"
             pluralLabel="Trạng thái"
             options={activeStatuses.map((s) => ({
               value: s.label,
@@ -551,21 +548,21 @@ export function CksReconciliationPage() {
 
       {/* Bảng Đối soát kiểu đồng bộ hệ thống */}
       <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="shrink-0 space-y-0 py-1 px-2.5 border-b border-slate-200 flex flex-row items-center justify-between">
           <CardTitle className="text-xs font-semibold">
             Bảng Đối soát CKS_HĐĐT ({filtered.length} dòng)
           </CardTitle>
           <span className="text-[11px] text-slate-400">Chỉnh trực tiếp trên từng ô — tự động lưu ngay</span>
         </CardHeader>
-        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+        <CardContent className="p-0 max-h-[75vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
           <table className="w-full text-left border-separate border-spacing-0">
             <thead className="text-xs text-slate-600 uppercase">
               <tr>
-                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 w-10 text-center font-semibold">#</th>
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1 w-10 text-center font-semibold">#</th>
                 {visibleColumns.map((col) => (
                   <th
                     key={col.id}
-                    className={`sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1.5 whitespace-nowrap font-semibold ${
+                    className={`sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-2 py-1 whitespace-nowrap font-semibold ${
                       col.field_type === 'currency' ? 'text-right' : ''
                     }`}
                   >

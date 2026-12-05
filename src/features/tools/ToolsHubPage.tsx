@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BookOpen, Languages, Truck, Wrench } from 'lucide-react'
+import { ArrowRight, BookOpen, FileText, Languages, Truck, Wrench } from 'lucide-react'
 import { useScreenPermissions } from '@/features/users/useScreenPermissions'
 import type { ScreenKey } from '@/features/users/screenConfig'
 
@@ -44,6 +44,16 @@ const TOOL_CARDS: ToolCardItem[] = [
     iconBg: 'bg-emerald-50 dark:bg-emerald-950/50',
     iconColor: 'text-emerald-600 dark:text-emerald-400',
     hoverBorder: 'hover:border-emerald-300 dark:hover:border-emerald-700',
+  },
+  {
+    key: 'aqh_contract',
+    to: '/aqh-contract',
+    title: 'Tạo hợp đồng Anh Quang Huy',
+    description: 'Nhập thông tin khách hàng để tạo nhanh Hợp đồng Chạy / Thuê và xuất Word (.docx) hoặc PDF chuẩn NĐ 30.',
+    icon: FileText,
+    iconBg: 'bg-amber-50 dark:bg-amber-950/50',
+    iconColor: 'text-amber-600 dark:text-amber-400',
+    hoverBorder: 'hover:border-amber-300 dark:hover:border-amber-700',
   },
 ]
 

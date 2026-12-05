@@ -16,7 +16,8 @@ import {
   UserCog,
   Download,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Copy
 } from 'lucide-react'
 import { ImportCustomersDialog } from './ImportCustomersDialog'
 import { CustomerPicManagerDialog } from './CustomerPicManagerDialog'
@@ -632,7 +633,31 @@ export function CustomersPage() {
       )
     }
 
-    if (col.column_key === 'identity_number' || col.column_key === 'tax_code' || col.column_key === 'customer_code') {
+    if (col.column_key === 'tax_code') {
+      const val = (c.tax_code || '').trim()
+      if (!val) return <span className="font-mono text-[9px] text-slate-400">—</span>
+      return (
+        <span className="inline-flex items-center gap-1 font-mono text-[9px] text-slate-700 whitespace-nowrap">
+          <span>{val}</span>
+          <button
+            type="button"
+            title={`Copy MST: ${val}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              navigator.clipboard.writeText(val).then(
+                () => toast.success(`Đã copy MST: ${val}`),
+                () => toast.error('Không thể copy MST')
+              )
+            }}
+            className="inline-flex items-center justify-center rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-primary transition-colors"
+          >
+            <Copy className="h-2.5 w-2.5" />
+          </button>
+        </span>
+      )
+    }
+
+    if (col.column_key === 'identity_number' || col.column_key === 'customer_code') {
       const val = getCustomerRawValue(c, col.column_key)
       return <span className="font-mono text-[9px] text-slate-700">{val || '—'}</span>
     }
@@ -763,39 +788,38 @@ export function CustomersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-2 lg:h-[calc(100vh-6.5rem)] lg:overflow-hidden">
-      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Quản lý Khách hàng (CRM)</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Cấu trúc cột đồng bộ theo Sheet Nhi_BCT, hỗ trợ bật/thêm cột tùy ý và cấu hình droplist PIC trực tiếp.
-          </p>
+    <div className="flex flex-col gap-1.5 lg:-mt-3 lg:h-[calc(100vh-4.75rem)] lg:overflow-hidden">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+        <div className="min-w-0 flex items-center">
+          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-none">
+            Quản lý Khách hàng (CRM)
+          </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {canCreate && (
             <>
-              <Button variant="outline" size="sm" onClick={() => setColumnsDialogOpen(true)}>
-                <Columns3 className="h-4 w-4" />
+              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => setColumnsDialogOpen(true)}>
+                <Columns3 className="h-3.5 w-3.5" />
                 Tùy chỉnh cột ({visibleColumns.length})
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setPicManagerOpen(true)}>
-                <UserCog className="h-4 w-4" />
+              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => setPicManagerOpen(true)}>
+                <UserCog className="h-3.5 w-3.5" />
                 Cấu hình PIC ({activePicOptions.length})
               </Button>
             </>
           )}
-          <Button variant="outline" size="sm" onClick={exportToExcel}>
-            <Download className="h-4 w-4" />
+          <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={exportToExcel}>
+            <Download className="h-3.5 w-3.5" />
             Xuất Excel
           </Button>
           {canCreate && (
             <>
-              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                <FileSpreadsheet className="h-4 w-4" />
+              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet className="h-3.5 w-3.5" />
                 Import Excel / Sheet
               </Button>
-              <Button size="sm" onClick={openCreate}>
-                <Plus className="h-4 w-4" />
+              <Button size="sm" className="h-7 px-2.5 text-xs" onClick={openCreate}>
+                <Plus className="h-3.5 w-3.5" />
                 Thêm khách hàng
               </Button>
             </>
@@ -804,8 +828,8 @@ export function CustomersPage() {
       </div>
 
       <Card className="shrink-0 relative z-30">
-        <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[200px]">
+        <CardContent className="px-2 py-1 flex flex-wrap items-center gap-1">
+          <div className="relative w-full sm:w-[270px] shrink-0">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm No., tên DN, CCCD, MST, PIC, SĐT..."
@@ -823,7 +847,7 @@ export function CustomersPage() {
               setPicFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả PIC"
+            allLabel="PIC"
             pluralLabel="PIC"
             options={[
               { value: '__UNASSIGNED__', label: 'Chưa gán PIC', muted: true },
@@ -840,7 +864,7 @@ export function CustomersPage() {
               setStatusFilters(next)
               setPage(1)
             }}
-            allLabel="Tất cả trạng thái"
+            allLabel="Trạng thái"
             pluralLabel="Trạng thái"
             options={statusChoices.map((st) => ({ value: st, label: st }))}
           />
@@ -858,11 +882,11 @@ export function CustomersPage() {
       </Card>
 
       <Card className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <CardHeader className="shrink-0 space-y-0 py-1.5 px-3 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="shrink-0 space-y-0 py-1 px-2.5 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xs font-semibold">
             Danh sách khách hàng ({filtered.length})
           </CardTitle>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <span>Hiển thị:</span>
             <Select
               value={String(pageSize)}
@@ -871,7 +895,7 @@ export function CustomersPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-6 w-24 text-[11px]">
+              <SelectTrigger className="h-6 w-[104px] whitespace-nowrap text-[11px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -883,7 +907,7 @@ export function CustomersPage() {
             </Select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 max-h-[70vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
+        <CardContent className="p-0 max-h-[75vh] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto">
           <table className="w-full text-sm text-left border-separate border-spacing-0">
             <thead className="text-xs text-slate-600 uppercase">
               <tr>

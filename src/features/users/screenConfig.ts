@@ -11,6 +11,7 @@ export type ScreenKey =
   | 'viettel_post'
   | 'company_english_name'
   | 'business_line_advisor'
+  | 'aqh_contract'
   | 'documents'
   | 'reports'
   | 'settings'
@@ -66,6 +67,12 @@ export const APP_SCREENS: ScreenDefinition[] = [
     path: '/business-line-advisor',
     description: 'Tư vấn mã ngành nghề cấp 4 chuẩn VSIC 2025, xuất hình ảnh & Excel'
   },
+  {
+    key: 'aqh_contract',
+    label: 'Công cụ → Tạo hợp đồng Anh Quang Huy',
+    path: '/aqh-contract',
+    description: 'Tạo hợp đồng vận chuyển Chạy / Thuê cho Anh Quang Huy, xuất Word & PDF chuẩn NĐ 30'
+  },
   { key: 'settings', label: 'Cấu hình hệ thống', path: '/settings', description: 'Danh mục dịch vụ, quy trình, Audit Log, Google Sheets' },
   { key: 'user_access', label: 'Người dùng & Phân quyền', path: '/user-access', description: 'Tạo người dùng, vai trò và phân quyền màn hình Show/Hide' }
 ]
@@ -82,6 +89,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     viettel_post: true,
     company_english_name: true,
     business_line_advisor: true,
+    aqh_contract: true,
     documents: true,
     reports: true,
     settings: true,
@@ -98,6 +106,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     viettel_post: true,
     company_english_name: true,
     business_line_advisor: true,
+    aqh_contract: true,
     documents: true,
     reports: true,
     settings: true,
@@ -114,6 +123,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     viettel_post: true,
     company_english_name: true,
     business_line_advisor: true,
+    aqh_contract: true,
     documents: true,
     reports: true,
     settings: false,
@@ -130,6 +140,7 @@ export const DEFAULT_ROLE_VISIBILITY: Record<AppRole, Record<ScreenKey, boolean>
     viettel_post: true,
     company_english_name: true,
     business_line_advisor: true,
+    aqh_contract: true,
     documents: true,
     reports: true,
     settings: false,

@@ -260,7 +260,7 @@ export function BusinessLineAdvisorPage() {
                       handleAdvise()
                     }
                   }}
-                  placeholder="Ví dụ: nông sản, rau củ quả hoa tươi, trái cây..."
+                  placeholder="Ví dụ: vận tải hàng hóa, logistics, kho bãi, xuất nhập khẩu..."
                   className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
@@ -272,7 +272,7 @@ export function BusinessLineAdvisorPage() {
                 <Input
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="VD: CÔNG TY TNHH KHỞI NGHIỆP PHÁT"
+                  placeholder="VD: CÔNG TY TNHH NAM NGÂN"
                 />
               </div>
 

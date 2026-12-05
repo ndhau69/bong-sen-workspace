@@ -568,7 +568,7 @@ export function DocumentsPage() {
       {/* Bộ lọc kho nội bộ */}
       <Card className="relative z-30">
         <CardContent className="px-2.5 py-1.5 flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative w-full sm:w-[270px] shrink-0">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               placeholder="Tìm tên file, khách hàng, mã hồ sơ..."
